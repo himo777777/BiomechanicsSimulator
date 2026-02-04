@@ -1,0 +1,631 @@
+{% extends "base.html" %}
+
+{% block title %}Spine Loading - BiomechanicsSimulator{% endblock %}
+
+{% block content %}
+<div class="simulator-page">
+    <!-- Header -->
+    <div class="simulator-header">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-1">
+                        <li class="breadcrumb-item"><a href="/">Dashboard</a></li>
+                        <li class="breadcrumb-item active">Spine Loading</li>
+                    </ol>
+                </nav>
+                <h2 class="mb-0">Spine Loading</h2>
+                <p class="text-muted mb-0 clinical-only">Based on Nachemson's intradiscal pressure studies</p>
+            </div>
+            <button class="btn btn-outline-secondary" onclick="toggleFullscreen('visualization3D')">
+                <i class="bi bi-arrows-fullscreen"></i> Fullscreen
+            </button>
+        </div>
+    </div>
+
+    <!-- Quick Scenarios -->
+    <div class="quick-scenarios mb-4">
+        <div class="scenario-label">Quick Scenarios:</div>
+        <button class="scenario-btn active" onclick="applySpinePreset('standing')">
+            <i class="bi bi-person-standing"></i> Standing
+        </button>
+        <button class="scenario-btn" onclick="applySpinePreset('slouched')">
+            <i class="bi bi-person-lines-fill"></i> Slouched Sitting
+        </button>
+        <button class="scenario-btn" onclick="applySpinePreset('goodLift')">
+            <i class="bi bi-check-circle"></i> Proper Lifting
+        </button>
+        <button class="scenario-btn" onclick="applySpinePreset('badLift')">
+            <i class="bi bi-x-circle"></i> Bad Lifting
+        </button>
+    </div>
+
+    <!-- Dual View Layout -->
+    <div class="dual-view">
+        <!-- Main Visualization -->
+        <div class="visualization-area">
+            <div class="visualization-container" id="visualization3D">
+                <div id="spineModel3D" style="width: 100%; height: 100%;"></div>
+
+                <!-- Pressure Display Overlay -->
+                <div class="force-overlay">
+                    <div class="force-item">
+                        <span class="force-label">Disc Pressure</span>
+                        <span class="force-value" id="pressureDisplay">0.5 MPa</span>
+                    </div>
+                    <div class="force-item">
+                        <span class="force-label">vs Standing</span>
+                        <span class="force-value" id="vsStandingDisplay">100%</span>
+                    </div>
+                    <div class="force-item">
+                        <span class="force-label">Risk</span>
+                        <span class="force-value" id="riskDisplay">Low</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visualization Legend -->
+            <div class="visualization-legend mt-2">
+                <span><i class="bi bi-circle-fill text-success"></i> Low Pressure</span>
+                <span><i class="bi bi-circle-fill text-warning"></i> Elevated</span>
+                <span><i class="bi bi-circle-fill text-danger"></i> High Risk</span>
+            </div>
+        </div>
+
+        <!-- Control Panel -->
+        <div class="control-panel">
+            <h5 class="control-panel-title">Parameters</h5>
+
+            <div class="control-group">
+                <label class="control-label">
+                    <span>Weight</span>
+                    <span class="control-value" id="weightValue">80 kg</span>
+                </label>
+                <input type="range" class="form-range" id="bodyWeight"
+                       min="40" max="150" value="80" step="1"
+                       oninput="updateWeight()">
+            </div>
+
+            <div class="control-group">
+                <label class="control-label">
+                    <span>Posture</span>
+                </label>
+                <select class="form-select form-select-sm" id="posture" onchange="calculate()">
+                    <option value="lying_supine">Lying on Back</option>
+                    <option value="lying_side">Lying on Side</option>
+                    <option value="standing_relaxed" selected>Standing Relaxed</option>
+                    <option value="standing_slouched">Standing Slouched</option>
+                    <option value="sitting_relaxed">Sitting Relaxed</option>
+                    <option value="sitting_slouched">Sitting Slouched</option>
+                    <option value="sitting_with_back_support">Sitting with Support</option>
+                    <option value="standing_flexed_20">Bent Forward 20°</option>
+                    <option value="standing_flexed_40">Bent Forward 40°</option>
+                </select>
+            </div>
+
+            <hr>
+
+            <h6 class="text-muted mb-3"><i class="bi bi-box-seam me-1"></i> Lifting</h6>
+
+            <div class="control-group">
+                <label class="control-label">
+                    <span>Load</span>
+                    <span class="control-value" id="loadValue">10 kg</span>
+                </label>
+                <input type="range" class="form-range" id="liftLoad"
+                       min="0" max="50" value="10" step="1"
+                       oninput="updateLoad()">
+            </div>
+
+            <div class="control-group clinical-only">
+                <label class="control-label">
+                    <span>Technique</span>
+                </label>
+                <select class="form-select form-select-sm" id="liftTechnique" onchange="calculateLifting()">
+                    <option value="close_to_body">Close to Body</option>
+                    <option value="arms_extended">Arms Extended</option>
+                    <option value="arms_extended_flexed">Extended + Flexed</option>
+                    <option value="jerky_lift">Jerky Movement</option>
+                </select>
+            </div>
+
+            <div class="control-group clinical-only">
+                <label class="control-label">
+                    <span>Trunk Flexion</span>
+                    <span class="control-value" id="flexionValue">20°</span>
+                </label>
+                <input type="range" class="form-range" id="trunkFlexion"
+                       min="0" max="60" value="20" step="5"
+                       oninput="updateFlexion()">
+            </div>
+        </div>
+    </div>
+
+    <!-- Patient Explanation Box -->
+    <div class="patient-explanation patient-only" id="patientExplanation">
+        <div class="explanation-icon">💬</div>
+        <div class="explanation-content">
+            <p id="explanationText">
+                "Your spinal discs are like jelly donuts between the vertebrae. When you stand upright,
+                the pressure is evenly distributed. But when you slouch or bend forward, you squeeze the
+                front of the 'donut', pushing the jelly backward - toward your nerves. That's why poor
+                posture can cause back pain."
+            </p>
+        </div>
+    </div>
+
+    <!-- Metrics Grid -->
+    <div class="metric-grid">
+        <div class="metric-card">
+            <div class="metric-value" id="discPressure">0.5</div>
+            <div class="metric-label">Disc Pressure (MPa)</div>
+            <div class="metric-detail patient-only">Force on your disc</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-value" id="pressureMultiple">100</div>
+            <div class="metric-label">% of Standing</div>
+            <div class="metric-detail patient-only">Compared to upright</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-value" id="compressiveForce">0</div>
+            <div class="metric-label">Compressive Force (N)</div>
+            <div class="metric-detail patient-only">Total spine load</div>
+        </div>
+        <div class="metric-card" id="liftingMetric">
+            <div class="metric-value" id="liftPressure">-</div>
+            <div class="metric-label">Lifting Pressure</div>
+            <div class="metric-detail" id="liftVsStanding">-</div>
+        </div>
+    </div>
+
+    <!-- Posture Comparison -->
+    <div class="row mt-4">
+        <div class="col-md-8">
+            <div class="clinical-card">
+                <h5><i class="bi bi-bar-chart me-2"></i>Pressure by Posture</h5>
+                <div class="chart-container" style="height: 280px;">
+                    <canvas id="postureChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="clinical-card h-100">
+                <h5><i class="bi bi-lightbulb me-2"></i>Key Insights</h5>
+                <div id="keyInsights">
+                    <div class="insight-item">
+                        <i class="bi bi-arrow-right text-success"></i>
+                        Lying down = lowest pressure
+                    </div>
+                    <div class="insight-item">
+                        <i class="bi bi-arrow-right text-warning"></i>
+                        Sitting without support = high load
+                    </div>
+                    <div class="insight-item">
+                        <i class="bi bi-arrow-right text-danger"></i>
+                        Bending + lifting = maximum stress
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sitting Ergonomics -->
+    <div class="row mt-4">
+        <div class="col-md-6">
+            <div class="clinical-card">
+                <h5><i class="bi bi-person-workspace me-2"></i>Sitting Comparison</h5>
+                <div class="sitting-comparison" id="sittingComparison">
+                    <div class="sitting-option">
+                        <div class="sitting-label">Relaxed</div>
+                        <div class="sitting-value" id="sittingRelaxed">-</div>
+                    </div>
+                    <div class="sitting-option text-danger">
+                        <div class="sitting-label">Slouched</div>
+                        <div class="sitting-value" id="sittingSlouched">-</div>
+                    </div>
+                    <div class="sitting-option text-success">
+                        <div class="sitting-label">With Support</div>
+                        <div class="sitting-value" id="sittingSupport">-</div>
+                    </div>
+                </div>
+                <div class="mt-3 small text-muted" id="ergonomicAdvice">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Using back support reduces disc pressure by ~30%
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="clinical-card clinical-only">
+                <h5><i class="bi bi-box-arrow-up me-2"></i>Lifting Analysis</h5>
+                <div class="row text-center">
+                    <div class="col-6">
+                        <div class="small text-muted">Risk Level</div>
+                        <span class="badge fs-5" id="liftRiskBadge">-</span>
+                    </div>
+                    <div class="col-6">
+                        <div class="small text-muted">vs Standing</div>
+                        <div class="fs-4" id="liftMultiple">-</div>
+                    </div>
+                </div>
+                <div class="mt-3 small" id="liftRecommendation">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Keeping load close to body reduces spine stress
+                </div>
+            </div>
+            <div class="clinical-card patient-only">
+                <h5><i class="bi bi-shield-check me-2"></i>What This Means For You</h5>
+                <div id="patientRecommendations">
+                    <div class="insight-item">• Use a chair with good back support</div>
+                    <div class="insight-item">• When lifting, keep objects close to your body</div>
+                    <div class="insight-item">• Avoid bending and twisting at the same time</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.force-overlay {
+    position: absolute;
+    bottom: 20px;
+    left: 20px;
+    display: flex;
+    gap: 20px;
+    background: rgba(0,0,0,0.7);
+    padding: 12px 20px;
+    border-radius: 8px;
+}
+
+.force-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.force-label {
+    font-size: 0.75rem;
+    color: #adb5bd;
+    text-transform: uppercase;
+}
+
+.force-value {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #fff;
+}
+
+.insight-item {
+    padding: 8px 0;
+    border-bottom: 1px solid #e9ecef;
+}
+
+.insight-item:last-child {
+    border-bottom: none;
+}
+
+.sitting-comparison {
+    display: flex;
+    justify-content: space-around;
+    text-align: center;
+    padding: 15px 0;
+}
+
+.sitting-option {
+    flex: 1;
+}
+
+.sitting-label {
+    font-size: 0.85rem;
+    color: #6c757d;
+}
+
+.sitting-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/three-models.js') }}"></script>
+<script>
+    let postureChart = null;
+    let spineModel = null;
+
+    // Spine presets
+    const spinePresets = {
+        standing: {
+            posture: 'standing_relaxed',
+            load: 0,
+            technique: 'close_to_body',
+            flexion: 0,
+            label: 'Standing Relaxed'
+        },
+        slouched: {
+            posture: 'sitting_slouched',
+            load: 0,
+            technique: 'close_to_body',
+            flexion: 0,
+            label: 'Slouched Sitting'
+        },
+        goodLift: {
+            posture: 'standing_flexed_20',
+            load: 15,
+            technique: 'close_to_body',
+            flexion: 20,
+            label: 'Proper Lifting'
+        },
+        badLift: {
+            posture: 'standing_flexed_40',
+            load: 15,
+            technique: 'arms_extended_flexed',
+            flexion: 40,
+            label: 'Bad Lifting'
+        }
+    };
+
+    document.addEventListener('DOMContentLoaded', function() {
+        initChart();
+        init3DModel();
+        applySpinePreset('standing');
+        loadSittingComparison();
+    });
+
+    function init3DModel() {
+        try {
+            spineModel = new SpineModel3D('spineModel3D');
+            window.addEventListener('resize', () => spineModel && spineModel.resize());
+        } catch (e) {
+            console.log('3D model not available:', e);
+        }
+    }
+
+    function initChart() {
+        const ctx = document.getElementById('postureChart');
+        if (!ctx) return;
+
+        postureChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Pressure (MPa)',
+                    data: [],
+                    backgroundColor: []
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                indexAxis: 'y',
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    x: {
+                        beginAtZero: true,
+                        title: { display: true, text: 'Disc Pressure (MPa)' }
+                    }
+                }
+            }
+        });
+    }
+
+    function applySpinePreset(presetName) {
+        const preset = spinePresets[presetName];
+        if (!preset) return;
+
+        // Update UI
+        document.getElementById('posture').value = preset.posture;
+        document.getElementById('liftLoad').value = preset.load;
+        document.getElementById('liftTechnique').value = preset.technique;
+        document.getElementById('trunkFlexion').value = preset.flexion;
+
+        document.getElementById('loadValue').textContent = preset.load + ' kg';
+        document.getElementById('flexionValue').textContent = preset.flexion + '°';
+
+        // Update active button
+        document.querySelectorAll('.scenario-btn').forEach(btn => btn.classList.remove('active'));
+        event.target.closest('.scenario-btn').classList.add('active');
+
+        calculate();
+    }
+
+    function updateWeight() {
+        const val = document.getElementById('bodyWeight').value;
+        document.getElementById('weightValue').textContent = val + ' kg';
+        calculate();
+        loadSittingComparison();
+    }
+
+    function updateLoad() {
+        const val = document.getElementById('liftLoad').value;
+        document.getElementById('loadValue').textContent = val + ' kg';
+        calculateLifting();
+    }
+
+    function updateFlexion() {
+        const val = document.getElementById('trunkFlexion').value;
+        document.getElementById('flexionValue').textContent = val + '°';
+        calculateLifting();
+    }
+
+    async function calculate() {
+        const bodyWeight = parseFloat(document.getElementById('bodyWeight').value);
+        const posture = document.getElementById('posture').value;
+
+        const result = await apiCall('/spine/disc-pressure', {
+            body_weight_kg: bodyWeight,
+            posture: posture
+        });
+
+        if (result.success) {
+            const data = result.data;
+
+            // Update metrics
+            document.getElementById('discPressure').textContent = data.disc_pressure_mpa.toFixed(2);
+            document.getElementById('pressureMultiple').textContent = Math.round(data.pressure_multiplier * 100);
+            document.getElementById('compressiveForce').textContent = Math.round(data.compressive_force_n);
+
+            // Update overlay
+            document.getElementById('pressureDisplay').textContent = data.disc_pressure_mpa.toFixed(2) + ' MPa';
+            document.getElementById('vsStandingDisplay').textContent = Math.round(data.pressure_multiplier * 100) + '%';
+
+            const risk = data.risk_level;
+            document.getElementById('riskDisplay').textContent = risk.charAt(0).toUpperCase() + risk.slice(1);
+            document.getElementById('riskDisplay').className = `force-value text-${
+                risk === 'low' ? 'success' : risk === 'moderate' ? 'warning' : 'danger'
+            }`;
+
+            // Update 3D model
+            if (spineModel) {
+                spineModel.setPosture(posture);
+                spineModel.updatePressure(data.disc_pressure_mpa);
+            }
+
+            // Update patient explanation
+            updatePatientExplanation(posture, data.disc_pressure_mpa, data.pressure_multiplier);
+
+            // Update insights
+            updateInsights(posture, data.risk_level);
+        }
+
+        // Update chart with all postures
+        const allPostures = await apiCall('/spine/all-postures', { body_weight_kg: bodyWeight });
+        if (allPostures.success && postureChart) {
+            const sorted = allPostures.data.sort((a, b) => a.disc_pressure_mpa - b.disc_pressure_mpa);
+
+            const postureLabels = {
+                'lying_supine': 'Lying (Back)',
+                'lying_side': 'Lying (Side)',
+                'standing_relaxed': 'Standing',
+                'standing_slouched': 'Standing Slouched',
+                'sitting_with_back_support': 'Sitting + Support',
+                'sitting_relaxed': 'Sitting',
+                'sitting_slouched': 'Sitting Slouched',
+                'standing_flexed_20': 'Bent 20°',
+                'standing_flexed_40': 'Bent 40°'
+            };
+
+            postureChart.data.labels = sorted.map(d => postureLabels[d.posture] || d.posture);
+            postureChart.data.datasets[0].data = sorted.map(d => d.disc_pressure_mpa);
+            postureChart.data.datasets[0].backgroundColor = sorted.map(d =>
+                d.disc_pressure_mpa < 0.5 ? '#198754' :
+                d.disc_pressure_mpa < 0.75 ? '#0dcaf0' :
+                d.disc_pressure_mpa < 1.0 ? '#ffc107' : '#dc3545'
+            );
+            postureChart.update();
+        }
+
+        calculateLifting();
+    }
+
+    async function calculateLifting() {
+        const bodyWeight = parseFloat(document.getElementById('bodyWeight').value);
+        const load = parseFloat(document.getElementById('liftLoad').value);
+        const technique = document.getElementById('liftTechnique').value;
+        const flexion = parseFloat(document.getElementById('trunkFlexion').value);
+
+        if (load === 0) {
+            document.getElementById('liftPressure').textContent = '-';
+            document.getElementById('liftVsStanding').textContent = '-';
+            document.getElementById('liftMultiple').textContent = '-';
+            return;
+        }
+
+        const result = await apiCall('/spine/lifting', {
+            body_weight_kg: bodyWeight,
+            load_kg: load,
+            technique: technique,
+            trunk_flexion_deg: flexion
+        });
+
+        if (result.success) {
+            const data = result.data;
+
+            document.getElementById('liftPressure').textContent = data.disc_pressure_mpa.toFixed(2) + ' MPa';
+            document.getElementById('liftVsStanding').textContent = data.pressure_vs_standing.toFixed(1) + '× standing';
+            document.getElementById('liftMultiple').textContent = data.pressure_vs_standing.toFixed(1) + '×';
+
+            const badge = document.getElementById('liftRiskBadge');
+            const risk = data.risk_level;
+            badge.textContent = risk.toUpperCase();
+            badge.className = `badge fs-5 bg-${risk === 'low' ? 'success' : risk === 'moderate' ? 'warning' : 'danger'}`;
+
+            document.getElementById('liftRecommendation').innerHTML =
+                `<i class="bi bi-info-circle me-1"></i>${data.recommendation}`;
+        }
+    }
+
+    async function loadSittingComparison() {
+        const bodyWeight = parseFloat(document.getElementById('bodyWeight').value);
+        const result = await apiCall('/spine/sitting-comparison', { body_weight_kg: bodyWeight });
+
+        if (result.success) {
+            const data = result.data;
+            document.getElementById('sittingRelaxed').textContent =
+                data.postures.sitting_relaxed.disc_pressure_mpa.toFixed(2) + ' MPa';
+            document.getElementById('sittingSlouched').textContent =
+                data.postures.sitting_slouched.disc_pressure_mpa.toFixed(2) + ' MPa';
+            document.getElementById('sittingSupport').textContent =
+                data.postures.sitting_with_back_support.disc_pressure_mpa.toFixed(2) + ' MPa';
+
+            document.getElementById('ergonomicAdvice').innerHTML =
+                `<i class="bi bi-info-circle me-1"></i>${data.ergonomic_advice}`;
+        }
+    }
+
+    function updatePatientExplanation(posture, pressure, multiplier) {
+        let explanation = '';
+
+        if (posture.includes('lying')) {
+            explanation = `"When you lie down, the pressure on your spinal discs drops to about ${pressure.toFixed(2)} MPa - ` +
+                `only ${Math.round(multiplier * 100)}% of standing. This is why rest helps back pain. Your discs are like ` +
+                `sponges that rehydrate when pressure is low."`;
+        } else if (posture.includes('slouch')) {
+            explanation = `"When you slouch, the pressure on your discs jumps to ${pressure.toFixed(2)} MPa - ` +
+                `that's ${Math.round(multiplier * 100)}% of standing! Your discs are like jelly donuts: slouching ` +
+                `squeezes the front, pushing the 'jelly' toward your nerves. That's why slouching causes back pain."`;
+        } else if (posture.includes('flexed')) {
+            const angle = posture.includes('40') ? '40' : '20';
+            explanation = `"Bending forward ${angle}° increases disc pressure to ${pressure.toFixed(2)} MPa. ` +
+                `When you add lifting to bending, the forces multiply dramatically. Always bend your knees and ` +
+                `keep heavy objects close to your body."`;
+        } else if (posture.includes('support')) {
+            explanation = `"With good back support, your disc pressure drops to ${pressure.toFixed(2)} MPa - ` +
+                `about ${Math.round(multiplier * 100)}% of standing. The backrest takes some of the load off your spine. ` +
+                `This is why ergonomic chairs make such a difference for office workers."`;
+        } else {
+            explanation = `"Standing relaxed puts ${pressure.toFixed(2)} MPa of pressure on your discs. ` +
+                `This is our baseline - we compare all other positions to standing. Standing is actually better ` +
+                `for your back than sitting without support!"`;
+        }
+
+        document.getElementById('explanationText').textContent = explanation;
+    }
+
+    function updateInsights(posture, riskLevel) {
+        const insights = [];
+
+        if (posture.includes('lying')) {
+            insights.push({ icon: 'moon', color: 'success', text: 'Lying = lowest disc pressure' });
+            insights.push({ icon: 'droplet', color: 'info', text: 'Discs rehydrate during rest' });
+        } else if (posture.includes('slouch')) {
+            insights.push({ icon: 'exclamation-triangle', color: 'danger', text: 'Slouching greatly increases pressure' });
+            insights.push({ icon: 'arrow-up', color: 'warning', text: 'Pushes disc material backward' });
+        } else if (posture.includes('flexed')) {
+            insights.push({ icon: 'exclamation-triangle', color: 'warning', text: 'Forward bending increases load' });
+            insights.push({ icon: 'box-seam', color: 'info', text: 'Adding lifting multiplies stress' });
+        }
+
+        insights.push({ icon: 'arrow-right', color: 'primary', text: 'Standing is baseline (100%)' });
+        insights.push({ icon: 'arrow-right', color: 'success', text: 'Back support reduces pressure ~30%' });
+
+        const html = insights.map(i =>
+            `<div class="insight-item"><i class="bi bi-${i.icon} text-${i.color}"></i> ${i.text}</div>`
+        ).join('');
+
+        document.getElementById('keyInsights').innerHTML = html;
+    }
+</script>
+{% endblock %}

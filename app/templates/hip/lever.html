@@ -1,0 +1,511 @@
+{% extends "base.html" %}
+
+{% block title %}Hip Joint Forces - BiomechanicsSimulator{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Breadcrumb -->
+    <div class="clinical-breadcrumb">
+        <a href="/">Home</a>
+        <span class="separator">/</span>
+        <span class="current">Hip Joint Forces</span>
+    </div>
+
+    <!-- Page Header -->
+    <div class="page-header">
+        <div class="d-flex justify-content-between align-items-start">
+            <div>
+                <h1><i class="bi bi-arrow-left-right me-2"></i>Hip Joint Forces</h1>
+                <p>Visualize how forces are distributed through the hip joint during activities</p>
+            </div>
+            <button class="btn btn-outline-secondary btn-sm" onclick="toggleFullscreen()">
+                <i class="bi bi-fullscreen"></i> Fullscreen
+            </button>
+        </div>
+    </div>
+
+    <!-- Dual View Layout -->
+    <div class="dual-view">
+        <!-- Main Content -->
+        <div class="dual-view-main">
+            <!-- 3D Visualization -->
+            <div class="clinical-card">
+                <div class="visualization-container" id="hipVisualization">
+                    <div id="hipModel3D" style="width: 100%; height: 100%; min-height: 400px;"></div>
+
+                    <!-- Visualization Controls -->
+                    <div class="visualization-controls">
+                        <button class="visualization-btn" onclick="resetView()" title="Reset View">
+                            <i class="bi bi-house"></i>
+                        </button>
+                        <button class="visualization-btn" onclick="toggleAnimation()" title="Toggle Animation">
+                            <i class="bi bi-play-fill" id="animToggleIcon"></i>
+                        </button>
+                    </div>
+
+                    <!-- Legend -->
+                    <div class="visualization-legend">
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #ef4444;"></div>
+                            <span>Body Weight</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #22c55e;"></div>
+                            <span>Muscle Force</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #f59e0b;"></div>
+                            <span>Joint Reaction</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Metric Cards -->
+            <div class="metric-grid">
+                <div class="metric-card">
+                    <div class="metric-value"><span id="jrfMultiple">0</span><span class="metric-unit">×</span></div>
+                    <div class="metric-label">Body Weight (JRF)</div>
+                </div>
+                <div class="metric-card success">
+                    <div class="metric-value"><span id="abductorForce">0</span><span class="metric-unit">N</span></div>
+                    <div class="metric-label">Abductor Force</div>
+                </div>
+                <div class="metric-card dark">
+                    <div class="metric-value"><span id="leverRatio">0</span></div>
+                    <div class="metric-label">Lever Ratio (L1/L2)</div>
+                </div>
+            </div>
+
+            <!-- Patient Explanation (visible in Patient Mode) -->
+            <div id="patientExplanationBox" class="patient-only" style="display: none;">
+                <!-- Content injected by JS -->
+            </div>
+
+            <!-- Clinical Details (visible in Clinical Mode) -->
+            <div class="clinical-card clinical-only">
+                <div class="clinical-card-header">
+                    <h5><i class="bi bi-clipboard-data me-2"></i>Force Analysis</h5>
+                </div>
+                <div class="clinical-card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <table class="table table-sm">
+                                <tbody>
+                                    <tr>
+                                        <td class="text-muted">Effective Body Weight Force</td>
+                                        <td class="text-end fw-bold" id="bwForce">-</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="text-muted">Required Abductor Force</td>
+                                        <td class="text-end fw-bold" id="abdForce">-</td>
+                                    </tr>
+                                    <tr class="table-light">
+                                        <td class="fw-bold">Joint Reactive Force (JRF)</td>
+                                        <td class="text-end fw-bold text-primary" id="jrfTotal">-</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="col-md-6">
+                            <div id="clinicalImplication" class="alert alert-info">
+                                <i class="bi bi-info-circle me-2"></i>
+                                <span id="implicationText">Adjust parameters to see analysis</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Key Insights -->
+            <div class="clinical-card">
+                <div class="clinical-card-header">
+                    <h5><i class="bi bi-lightbulb me-2"></i>Key Insights</h5>
+                </div>
+                <div class="clinical-card-body">
+                    <div class="insights-grid">
+                        <div class="insights-section">
+                            <h6>Biomechanical Facts</h6>
+                            <ul class="insights-list">
+                                <li>Hip experiences 3-4× body weight during walking</li>
+                                <li>Short lever arm means muscles must work harder</li>
+                                <li>Running increases load to 5-8× body weight</li>
+                            </ul>
+                        </div>
+                        <div class="insights-section">
+                            <h6>Clinical Implications</h6>
+                            <ul class="insights-list">
+                                <li>5kg weight loss = ~15kg less joint force/step</li>
+                                <li>Walking stick reduces load by up to 30%</li>
+                                <li>THA can restore optimal lever geometry</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Activity Comparison Chart -->
+            <div class="clinical-card clinical-only">
+                <div class="clinical-card-header">
+                    <h5><i class="bi bi-bar-chart me-2"></i>Force Across Activities</h5>
+                </div>
+                <div class="clinical-card-body">
+                    <div style="height: 250px;">
+                        <canvas id="activityChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar Controls -->
+        <div class="dual-view-sidebar">
+            <!-- Quick Scenarios -->
+            <div class="control-panel">
+                <h6 class="mb-3"><i class="bi bi-lightning me-2"></i>Quick Scenarios</h6>
+                <div class="preset-buttons">
+                    <button class="preset-btn active" data-preset="normal" onclick="applyPreset('hip', 'normal')">
+                        Normal
+                    </button>
+                    <button class="preset-btn" data-preset="obese" onclick="applyPreset('hip', 'obese')">
+                        Obese
+                    </button>
+                    <button class="preset-btn" data-preset="osteoarthritis" onclick="applyPreset('hip', 'osteoarthritis')">
+                        OA
+                    </button>
+                    <button class="preset-btn" data-preset="withCane" onclick="applyPreset('hip', 'withCane')">
+                        + Cane
+                    </button>
+                </div>
+            </div>
+
+            <!-- Parameters -->
+            <div class="control-panel">
+                <h6 class="mb-3"><i class="bi bi-sliders me-2"></i>Parameters</h6>
+
+                <!-- Body Weight -->
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>Body Weight</span>
+                        <span class="control-value" id="weightValue">80 kg</span>
+                    </div>
+                    <input type="range" class="control-slider" id="bodyWeight"
+                           min="40" max="150" value="80" step="1"
+                           oninput="updateSliderValue('bodyWeight', 'weightValue', ' kg'); calculate()">
+                </div>
+
+                <!-- Activity -->
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>Activity</span>
+                    </div>
+                    <select class="form-select form-select-sm" id="activity" onchange="calculate()">
+                        <option value="lying">Lying (0× BW)</option>
+                        <option value="standing_bilateral">Standing - Both Legs</option>
+                        <option value="standing_unilateral">Standing - One Leg</option>
+                        <option value="walking" selected>Walking</option>
+                        <option value="stairs_up">Stairs Up</option>
+                        <option value="stairs_down">Stairs Down</option>
+                        <option value="jogging">Jogging</option>
+                        <option value="running">Running</option>
+                    </select>
+                </div>
+
+                <hr class="my-3">
+
+                <!-- L1 Lever Arm (Clinical only) -->
+                <div class="control-group clinical-only">
+                    <div class="control-label">
+                        <span>L1 - Body Weight Lever</span>
+                        <span class="control-value" id="l1Value">10 cm</span>
+                    </div>
+                    <input type="range" class="control-slider" id="l1"
+                           min="5" max="15" value="10" step="0.5"
+                           oninput="updateSliderValue('l1', 'l1Value', ' cm'); calculate()">
+                    <div class="control-hint">Hip center to center of gravity</div>
+                </div>
+
+                <!-- L2 Lever Arm (Clinical only) -->
+                <div class="control-group clinical-only">
+                    <div class="control-label">
+                        <span>L2 - Abductor Lever</span>
+                        <span class="control-value" id="l2Value">4 cm</span>
+                    </div>
+                    <input type="range" class="control-slider" id="l2"
+                           min="2" max="8" value="4" step="0.5"
+                           oninput="updateSliderValue('l2', 'l2Value', ' cm'); calculate()">
+                    <div class="control-hint">Hip center to greater trochanter</div>
+                </div>
+            </div>
+
+            <!-- Pathology Simulation (Clinical only) -->
+            <div class="control-panel clinical-only">
+                <h6 class="mb-3"><i class="bi bi-exclamation-triangle me-2"></i>Pathology</h6>
+
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>Neck Shortening</span>
+                        <span class="control-value" id="shorteningValue">0 cm</span>
+                    </div>
+                    <input type="range" class="control-slider" id="neckShortening"
+                           min="0" max="2" value="0" step="0.25"
+                           oninput="updateSliderValue('neckShortening', 'shorteningValue', ' cm'); calculate()">
+                    <div class="control-hint">Simulates arthritis or fracture</div>
+                </div>
+
+                <div id="pathologyCard" style="display: none;" class="mt-3">
+                    <div class="alert alert-warning mb-2">
+                        <strong>Impact of Shortening:</strong>
+                        <div class="mt-2">
+                            <small>
+                                JRF increase: <span class="badge bg-danger" id="jrfIncrease">-</span><br>
+                                Abductor increase: <span class="badge bg-danger" id="abdIncrease">-</span>
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Theory Box -->
+            <div class="control-panel clinical-only">
+                <h6 class="mb-3"><i class="bi bi-mortarboard me-2"></i>Charnley's Lever Arm</h6>
+                <div class="bg-light p-3 rounded text-center mb-3">
+                    <code class="fs-6">F<sub>abd</sub> × L2 = F<sub>bw</sub> × L1</code>
+                </div>
+                <p class="small text-muted mb-0">
+                    With L1/L2 ≈ 2.5, abductors must generate ~2.5× body weight for static
+                    single-leg stance. Add dynamic loading for walking forces.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/three-models.js') }}"></script>
+<script src="{{ url_for('static', filename='js/simple-visualizations.js') }}"></script>
+<script>
+    let activityChart = null;
+    let hipModel = null;
+    let patientExplanation = null;
+    let animatedJRF = null;
+    let animatedAbductor = null;
+    let isAnimating = false;
+
+    // Initialize on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        initChart();
+        init3DModel();
+        initPatientExplanation();
+        initAnimatedValues();
+        calculate();
+
+        // Listen for mode changes
+        window.addEventListener('viewModeChanged', function(e) {
+            updateForViewMode(e.detail.mode);
+        });
+    });
+
+    function init3DModel() {
+        try {
+            // Use SimpleHipModel for cleaner visualization
+            if (typeof SimpleHipModel !== 'undefined') {
+                hipModel = new SimpleHipModel('hipModel3D');
+            } else if (typeof HipModel3D !== 'undefined') {
+                hipModel = new HipModel3D('hipModel3D');
+            }
+            window.addEventListener('resize', () => {
+                if (hipModel && hipModel.resize) hipModel.resize();
+            });
+        } catch (e) {
+            console.log('3D model initialization:', e);
+        }
+    }
+
+    function initPatientExplanation() {
+        patientExplanation = new PatientExplanation('patientExplanationBox');
+    }
+
+    function initAnimatedValues() {
+        animatedJRF = new AnimatedValue('jrfMultiple', { decimals: 2 });
+        animatedAbductor = new AnimatedValue('abductorForce', { decimals: 0 });
+    }
+
+    function initChart() {
+        const ctx = document.getElementById('activityChart');
+        if (!ctx) return;
+
+        activityChart = new Chart(ctx.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Joint Force (× Body Weight)',
+                    data: [],
+                    backgroundColor: [
+                        'rgba(14, 165, 233, 0.7)',
+                        'rgba(14, 165, 233, 0.7)',
+                        'rgba(14, 165, 233, 0.7)',
+                        'rgba(34, 197, 94, 0.9)',
+                        'rgba(245, 158, 11, 0.7)',
+                        'rgba(245, 158, 11, 0.7)',
+                        'rgba(239, 68, 68, 0.7)',
+                        'rgba(239, 68, 68, 0.7)'
+                    ],
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: { display: true, text: 'Force (× BW)' },
+                        grid: { color: 'rgba(0,0,0,0.05)' }
+                    },
+                    x: {
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+    }
+
+    async function calculate() {
+        const bodyWeight = parseFloat(document.getElementById('bodyWeight').value);
+        const l1 = parseFloat(document.getElementById('l1').value);
+        const l2 = parseFloat(document.getElementById('l2').value);
+        const activity = document.getElementById('activity').value;
+        const shortening = parseFloat(document.getElementById('neckShortening').value);
+
+        // Main calculation
+        const result = await apiCall('/hip/lever/calculate', {
+            body_weight_kg: bodyWeight,
+            l1_cm: l1,
+            l2_cm: l2,
+            activity: activity
+        });
+
+        if (result.success) {
+            const data = result.data;
+
+            // Animate values
+            if (animatedJRF) animatedJRF.animateTo(data.jrf_body_weight_multiple);
+            if (animatedAbductor) animatedAbductor.animateTo(data.required_abductor_force_n);
+
+            // Update other displays
+            document.getElementById('leverRatio').textContent = data.lever_ratio.toFixed(2);
+            document.getElementById('bwForce').textContent = `${data.body_weight_force_n.toFixed(0)} N`;
+            document.getElementById('abdForce').textContent = `${data.required_abductor_force_n.toFixed(0)} N`;
+            document.getElementById('jrfTotal').textContent = `${data.joint_reactive_force_n.toFixed(0)} N`;
+
+            // Update 3D model
+            if (hipModel && hipModel.updateForces) {
+                hipModel.updateForces(
+                    data.jrf_body_weight_multiple,
+                    data.required_abductor_force_n,
+                    data.lever_ratio,
+                    l1,
+                    l2
+                );
+            }
+
+            // Update clinical implication
+            updateImplication(data.jrf_body_weight_multiple);
+
+            // Update patient explanation
+            if (patientExplanation) {
+                patientExplanation.show('hipForce', data.jrf_body_weight_multiple, bodyWeight);
+            }
+        }
+
+        // Get all activities for chart
+        const allActivities = await apiCall('/hip/lever/all-activities', {
+            body_weight_kg: bodyWeight,
+            l1_cm: l1,
+            l2_cm: l2
+        });
+
+        if (allActivities.success && activityChart) {
+            const labels = allActivities.data.map(d => {
+                const name = d.activity.replace(/_/g, ' ');
+                return name.charAt(0).toUpperCase() + name.slice(1);
+            });
+            const values = allActivities.data.map(d => d.jrf_body_weight_multiple);
+
+            activityChart.data.labels = labels;
+            activityChart.data.datasets[0].data = values;
+            activityChart.update('none');
+        }
+
+        // Pathology comparison
+        if (shortening > 0) {
+            document.getElementById('pathologyCard').style.display = 'block';
+
+            const pathResult = await apiCall('/hip/lever/pathology', {
+                body_weight_kg: bodyWeight,
+                l1_cm: l1,
+                l2_cm: l2,
+                neck_shortening_cm: shortening
+            });
+
+            if (pathResult.success) {
+                const pData = pathResult.data;
+                document.getElementById('jrfIncrease').textContent = `+${pData.jrf_increase_percent.toFixed(1)}%`;
+                document.getElementById('abdIncrease').textContent = `+${pData.abductor_force_increase_percent.toFixed(1)}%`;
+            }
+        } else {
+            document.getElementById('pathologyCard').style.display = 'none';
+        }
+    }
+
+    function updateImplication(jrf) {
+        const el = document.getElementById('clinicalImplication');
+        const text = document.getElementById('implicationText');
+
+        if (jrf < 3) {
+            el.className = 'alert alert-success';
+            text.innerHTML = '<strong>Low Loading:</strong> Normal range for this activity.';
+        } else if (jrf < 5) {
+            el.className = 'alert alert-info';
+            text.innerHTML = '<strong>Moderate Loading:</strong> Monitor for cartilage wear over time.';
+        } else if (jrf < 7) {
+            el.className = 'alert alert-warning';
+            text.innerHTML = '<strong>High Loading:</strong> Elevated risk of OA progression.';
+        } else {
+            el.className = 'alert alert-danger';
+            text.innerHTML = '<strong>Very High Loading:</strong> Consider activity modification.';
+        }
+    }
+
+    function updateForViewMode(mode) {
+        // Update patient explanation visibility based on mode
+        const patientBox = document.getElementById('patientExplanationBox');
+        if (patientBox) {
+            patientBox.style.display = mode === 'patient' ? 'block' : 'none';
+        }
+
+        // Recalculate to refresh explanations
+        calculate();
+    }
+
+    function resetView() {
+        if (hipModel && hipModel.controls) {
+            hipModel.controls.reset();
+        }
+    }
+
+    function toggleAnimation() {
+        isAnimating = !isAnimating;
+        const icon = document.getElementById('animToggleIcon');
+        if (icon) {
+            icon.className = isAnimating ? 'bi bi-pause-fill' : 'bi bi-play-fill';
+        }
+        // Animation would be implemented in the 3D model class
+    }
+</script>
+{% endblock %}

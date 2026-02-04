@@ -1,0 +1,755 @@
+{% extends "base.html" %}
+
+{% block title %}Fracture Healing - BiomechanicsSimulator{% endblock %}
+
+{% block content %}
+<div class="simulator-page">
+    <!-- Header -->
+    <div class="simulator-header">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-1">
+                        <li class="breadcrumb-item"><a href="/">Dashboard</a></li>
+                        <li class="breadcrumb-item active">Fracture Healing</li>
+                    </ol>
+                </nav>
+                <h2 class="mb-0">Fracture Healing</h2>
+                <p class="text-muted mb-0 clinical-only">Fixation mechanics and healing progression</p>
+            </div>
+            <button class="btn btn-outline-secondary" onclick="toggleFullscreen('visualization3D')">
+                <i class="bi bi-arrows-fullscreen"></i> Fullscreen
+            </button>
+        </div>
+    </div>
+
+    <!-- Quick Scenarios -->
+    <div class="quick-scenarios mb-4">
+        <div class="scenario-label">Quick Scenarios:</div>
+        <button class="scenario-btn active" onclick="applyFracturePreset('fresh')">
+            <i class="bi bi-exclamation-circle"></i> Fresh Fracture
+        </button>
+        <button class="scenario-btn" onclick="applyFracturePreset('week6')">
+            <i class="bi bi-hourglass-split"></i> 6 Weeks
+        </button>
+        <button class="scenario-btn" onclick="applyFracturePreset('smoker')">
+            <i class="bi bi-lungs"></i> Smoker
+        </button>
+        <button class="scenario-btn" onclick="applyFracturePreset('healed')">
+            <i class="bi bi-check-circle"></i> Full Union
+        </button>
+    </div>
+
+    <!-- Dual View Layout -->
+    <div class="dual-view">
+        <!-- Main Visualization -->
+        <div class="visualization-area">
+            <div class="visualization-container" id="visualization3D">
+                <div id="fractureModel3D" style="width: 100%; height: 100%;"></div>
+
+                <!-- Healing Status Overlay -->
+                <div class="force-overlay">
+                    <div class="force-item">
+                        <span class="force-label">Healing</span>
+                        <span class="force-value" id="healingDisplay">0%</span>
+                    </div>
+                    <div class="force-item">
+                        <span class="force-label">Stage</span>
+                        <span class="force-value" id="stageDisplay">-</span>
+                    </div>
+                    <div class="force-item">
+                        <span class="force-label">Weight Bearing</span>
+                        <span class="force-value" id="wbDisplay">NWB</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visualization Legend -->
+            <div class="visualization-legend mt-2">
+                <span><i class="bi bi-circle-fill text-secondary"></i> Plate/Nail</span>
+                <span><i class="bi bi-circle-fill text-danger"></i> Fracture Line</span>
+                <span><i class="bi bi-circle-fill text-success"></i> Healing Callus</span>
+            </div>
+        </div>
+
+        <!-- Control Panel -->
+        <div class="control-panel">
+            <h5 class="control-panel-title">Parameters</h5>
+
+            <div class="control-group">
+                <label class="control-label">
+                    <span>Weight</span>
+                    <span class="control-value" id="weightValue">80 kg</span>
+                </label>
+                <input type="range" class="form-range" id="bodyWeight"
+                       min="40" max="150" value="80" step="1"
+                       oninput="updateWeight()">
+            </div>
+
+            <div class="control-group">
+                <label class="control-label">
+                    <span>Weeks Post-Op</span>
+                    <span class="control-value" id="weeksValue">0</span>
+                </label>
+                <input type="range" class="form-range" id="weeksPostInjury"
+                       min="0" max="24" value="0" step="1"
+                       oninput="updateWeeks()">
+            </div>
+
+            <div class="control-group">
+                <label class="control-label">
+                    <span>Fracture Type</span>
+                </label>
+                <select class="form-select form-select-sm" id="fractureType" onchange="calculate()">
+                    <option value="simple_transverse">Simple Transverse</option>
+                    <option value="oblique">Oblique</option>
+                    <option value="spiral">Spiral</option>
+                    <option value="comminuted">Comminuted</option>
+                </select>
+            </div>
+
+            <hr>
+
+            <h6 class="text-muted mb-3"><i class="bi bi-exclamation-triangle me-1"></i> Risk Factors</h6>
+
+            <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" id="smoking" onchange="calculateHealing()">
+                <label class="form-check-label" for="smoking">Smoker</label>
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="diabetes" onchange="calculateHealing()">
+                <label class="form-check-label" for="diabetes">Diabetes</label>
+            </div>
+
+            <hr class="clinical-only">
+
+            <div class="control-group clinical-only">
+                <label class="control-label">
+                    <span>Plate Material</span>
+                </label>
+                <select class="form-select form-select-sm" id="plateMaterial" onchange="calculate()">
+                    <option value="titanium">Titanium</option>
+                    <option value="stainless_steel">Stainless Steel</option>
+                    <option value="cobalt_chrome">Cobalt-Chrome</option>
+                    <option value="peek">PEEK</option>
+                </select>
+            </div>
+
+            <div class="control-group clinical-only">
+                <label class="control-label">
+                    <span>Working Length</span>
+                    <span class="control-value" id="wlValue">60 mm</span>
+                </label>
+                <input type="range" class="form-range" id="workingLength"
+                       min="30" max="120" value="60" step="5"
+                       oninput="updateWorkingLength()">
+            </div>
+        </div>
+    </div>
+
+    <!-- Patient Explanation Box -->
+    <div class="patient-explanation patient-only" id="patientExplanation">
+        <div class="explanation-icon">💬</div>
+        <div class="explanation-content">
+            <p id="explanationText">
+                "Fracture healing is like building a bridge. First, your body creates a temporary scaffold
+                (callus) around the break. Over weeks, this soft callus hardens into bone. The metal plate
+                holds everything in place while your body does the building work."
+            </p>
+        </div>
+    </div>
+
+    <!-- Healing Progress -->
+    <div class="row mt-4">
+        <div class="col-md-8">
+            <div class="clinical-card">
+                <h5><i class="bi bi-heart-pulse me-2"></i>Healing Progress</h5>
+                <div class="row align-items-center">
+                    <div class="col-md-4 text-center">
+                        <div class="healing-circle" id="healingCircle">
+                            <div class="healing-percent" id="healingPercent">0%</div>
+                            <div class="healing-label">Healed</div>
+                        </div>
+                    </div>
+                    <div class="col-md-8">
+                        <div class="healing-timeline">
+                            <div class="timeline-stage" id="stage1">
+                                <div class="stage-marker"></div>
+                                <div class="stage-name">Inflammation</div>
+                                <div class="stage-time">Week 0-2</div>
+                            </div>
+                            <div class="timeline-stage" id="stage2">
+                                <div class="stage-marker"></div>
+                                <div class="stage-name">Soft Callus</div>
+                                <div class="stage-time">Week 2-6</div>
+                            </div>
+                            <div class="timeline-stage" id="stage3">
+                                <div class="stage-marker"></div>
+                                <div class="stage-name">Hard Callus</div>
+                                <div class="stage-time">Week 6-12</div>
+                            </div>
+                            <div class="timeline-stage" id="stage4">
+                                <div class="stage-marker"></div>
+                                <div class="stage-name">Remodeling</div>
+                                <div class="stage-time">Week 12+</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="clinical-card h-100">
+                <h5><i class="bi bi-person-walking me-2"></i>Weight Bearing</h5>
+                <div class="weight-bearing-rec" id="weightBearingBox">
+                    <div class="wb-status" id="wbStatus">Non-Weight Bearing</div>
+                    <div class="wb-detail" id="wbDetail">Touch-down weight only</div>
+                </div>
+                <div class="mt-3 small" id="wbNote">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Progress gradually as healing advances
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Metrics Grid -->
+    <div class="metric-grid mt-4">
+        <div class="metric-card">
+            <div class="metric-value" id="callusStrength">0</div>
+            <div class="metric-label">Callus Strength (%)</div>
+            <div class="metric-detail patient-only">Bone bridge strength</div>
+        </div>
+        <div class="metric-card clinical-only">
+            <div class="metric-value" id="plateShare">-</div>
+            <div class="metric-label">Plate Load Share</div>
+            <div class="metric-detail">% of total load</div>
+        </div>
+        <div class="metric-card clinical-only">
+            <div class="metric-value" id="ifmValue">-</div>
+            <div class="metric-label">IFM (mm)</div>
+            <div class="metric-detail">Interfragmentary motion</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-value" id="healingWeeks">-</div>
+            <div class="metric-label">Est. Full Healing</div>
+            <div class="metric-detail patient-only">Weeks to union</div>
+        </div>
+    </div>
+
+    <!-- Clinical Analysis -->
+    <div class="row mt-4">
+        <div class="col-md-6">
+            <div class="clinical-card">
+                <h5><i class="bi bi-lightbulb me-2"></i>Key Insights</h5>
+                <div id="keyInsights">
+                    <div class="insight-item">
+                        <i class="bi bi-arrow-right text-primary"></i>
+                        Bone healing takes 6-12 weeks typically
+                    </div>
+                    <div class="insight-item">
+                        <i class="bi bi-arrow-right text-warning"></i>
+                        Smoking delays healing by 30-50%
+                    </div>
+                    <div class="insight-item">
+                        <i class="bi bi-arrow-right text-success"></i>
+                        Some motion helps stimulate bone formation
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="clinical-card clinical-only">
+                <h5><i class="bi bi-arrow-left-right me-2"></i>Fixation Comparison</h5>
+                <div id="fixationComparison">
+                    <div class="row text-center">
+                        <div class="col-5">
+                            <div class="fs-5">Plate</div>
+                            <small class="text-muted" id="plateHealing">- weeks</small>
+                        </div>
+                        <div class="col-2 d-flex align-items-center justify-content-center">
+                            <span class="badge bg-primary" id="recBadge">-</span>
+                        </div>
+                        <div class="col-5">
+                            <div class="fs-5">IM Nail</div>
+                            <small class="text-muted" id="nailHealing">- weeks</small>
+                        </div>
+                    </div>
+                    <div class="mt-2 small text-muted" id="recReason">-</div>
+                </div>
+            </div>
+            <div class="clinical-card patient-only">
+                <h5><i class="bi bi-shield-check me-2"></i>What This Means For You</h5>
+                <div id="patientRecommendations">
+                    <div class="insight-item">• Follow weight-bearing instructions carefully</div>
+                    <div class="insight-item">• Don't smoke - it significantly slows healing</div>
+                    <div class="insight-item">• The hardware will hold while bone rebuilds</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Risk Factors (Clinical) -->
+    <div class="row mt-4 clinical-only">
+        <div class="col-12">
+            <div class="clinical-card">
+                <h5><i class="bi bi-exclamation-triangle me-2"></i>Risk Factors & Stress Shielding</h5>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="d-flex gap-2 flex-wrap" id="riskFactorsList">
+                            <!-- Risk factor badges will be inserted here -->
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="alert mb-0" id="stressShieldingAlert">
+                            <strong>Stress Shielding:</strong> <span id="stressShieldingLevel">-</span>
+                            <p class="mb-0 small mt-1" id="stressShieldingNote">-</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.force-overlay {
+    position: absolute;
+    bottom: 20px;
+    left: 20px;
+    display: flex;
+    gap: 20px;
+    background: rgba(0,0,0,0.7);
+    padding: 12px 20px;
+    border-radius: 8px;
+}
+
+.force-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.force-label {
+    font-size: 0.75rem;
+    color: #adb5bd;
+    text-transform: uppercase;
+}
+
+.force-value {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #fff;
+}
+
+.insight-item {
+    padding: 8px 0;
+    border-bottom: 1px solid #e9ecef;
+}
+
+.insight-item:last-child {
+    border-bottom: none;
+}
+
+.healing-circle {
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #198754 0%, #20c997 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto;
+    color: white;
+}
+
+.healing-percent {
+    font-size: 2rem;
+    font-weight: 700;
+}
+
+.healing-label {
+    font-size: 0.85rem;
+    opacity: 0.9;
+}
+
+.healing-timeline {
+    display: flex;
+    justify-content: space-between;
+    position: relative;
+    padding: 20px 0;
+}
+
+.healing-timeline::before {
+    content: '';
+    position: absolute;
+    top: 30px;
+    left: 10%;
+    right: 10%;
+    height: 4px;
+    background: #e9ecef;
+}
+
+.timeline-stage {
+    text-align: center;
+    flex: 1;
+    position: relative;
+}
+
+.stage-marker {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #e9ecef;
+    margin: 0 auto 8px;
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 2px #e9ecef;
+    position: relative;
+    z-index: 1;
+}
+
+.timeline-stage.active .stage-marker {
+    background: #198754;
+    box-shadow: 0 0 0 2px #198754;
+}
+
+.timeline-stage.completed .stage-marker {
+    background: #198754;
+    box-shadow: 0 0 0 2px #198754;
+}
+
+.stage-name {
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.stage-time {
+    font-size: 0.75rem;
+    color: #6c757d;
+}
+
+.weight-bearing-rec {
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 15px;
+    text-align: center;
+}
+
+.wb-status {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #0d6efd;
+}
+
+.wb-detail {
+    font-size: 0.9rem;
+    color: #6c757d;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/three-models.js') }}"></script>
+<script>
+    let fractureModel = null;
+
+    // Fracture presets
+    const fracturePresets = {
+        fresh: {
+            weeks: 0,
+            smoking: false,
+            diabetes: false,
+            fractureType: 'simple_transverse',
+            label: 'Fresh Fracture'
+        },
+        week6: {
+            weeks: 6,
+            smoking: false,
+            diabetes: false,
+            fractureType: 'simple_transverse',
+            label: '6 Weeks Post-Op'
+        },
+        smoker: {
+            weeks: 6,
+            smoking: true,
+            diabetes: false,
+            fractureType: 'simple_transverse',
+            label: 'Smoker at 6 Weeks'
+        },
+        healed: {
+            weeks: 16,
+            smoking: false,
+            diabetes: false,
+            fractureType: 'simple_transverse',
+            label: 'Full Union'
+        }
+    };
+
+    document.addEventListener('DOMContentLoaded', function() {
+        init3DModel();
+        applyFracturePreset('fresh');
+    });
+
+    function init3DModel() {
+        try {
+            fractureModel = new FractureModel3D('fractureModel3D');
+            window.addEventListener('resize', () => fractureModel && fractureModel.resize());
+        } catch (e) {
+            console.log('3D model not available:', e);
+        }
+    }
+
+    function applyFracturePreset(presetName) {
+        const preset = fracturePresets[presetName];
+        if (!preset) return;
+
+        // Update UI
+        document.getElementById('weeksPostInjury').value = preset.weeks;
+        document.getElementById('weeksValue').textContent = preset.weeks;
+        document.getElementById('smoking').checked = preset.smoking;
+        document.getElementById('diabetes').checked = preset.diabetes;
+        document.getElementById('fractureType').value = preset.fractureType;
+
+        // Update active button
+        document.querySelectorAll('.scenario-btn').forEach(btn => btn.classList.remove('active'));
+        event.target.closest('.scenario-btn').classList.add('active');
+
+        calculate();
+    }
+
+    function updateWeight() {
+        const val = document.getElementById('bodyWeight').value;
+        document.getElementById('weightValue').textContent = val + ' kg';
+        calculate();
+    }
+
+    function updateWeeks() {
+        const val = document.getElementById('weeksPostInjury').value;
+        document.getElementById('weeksValue').textContent = val;
+        calculateHealing();
+    }
+
+    function updateWorkingLength() {
+        const val = document.getElementById('workingLength').value;
+        document.getElementById('wlValue').textContent = val + ' mm';
+        calculate();
+    }
+
+    async function calculate() {
+        const bodyWeight = parseFloat(document.getElementById('bodyWeight').value);
+        const fractureType = document.getElementById('fractureType').value;
+        const material = document.getElementById('plateMaterial').value;
+        const workingLength = parseFloat(document.getElementById('workingLength').value);
+
+        // Plate analysis
+        const plateResult = await apiCall('/fracture/plate-analysis', {
+            body_weight_kg: bodyWeight,
+            fracture_type: fractureType,
+            plate_material: material,
+            plate_thickness_mm: 4.5,
+            plate_width_mm: 12,
+            working_length_mm: workingLength
+        });
+
+        if (plateResult.success) {
+            const data = plateResult.data;
+
+            document.getElementById('plateShare').textContent = data.plate_load_share_percent + '%';
+            document.getElementById('ifmValue').textContent = data.estimated_ifm_mm.toFixed(2);
+
+            // Update 3D model
+            if (fractureModel) {
+                fractureModel.updateLoadSharing(data.plate_load_share_percent, data.bone_load_share_percent);
+            }
+
+            // Stress shielding alert
+            const ssAlert = document.getElementById('stressShieldingAlert');
+            const level = data.stress_shielding.level;
+            ssAlert.className = `alert mb-0 alert-${level === 'mild' ? 'success' : level === 'moderate' ? 'warning' : 'danger'}`;
+            document.getElementById('stressShieldingLevel').textContent = level.toUpperCase();
+            document.getElementById('stressShieldingNote').textContent = data.stress_shielding.note;
+        }
+
+        // Fixation comparison
+        const compResult = await apiCall('/fracture/compare-fixation', {
+            body_weight_kg: bodyWeight,
+            fracture_type: fractureType
+        });
+
+        if (compResult.success) {
+            const data = compResult.data;
+
+            document.getElementById('plateHealing').textContent = data.plate_analysis.healing_time_weeks + ' weeks';
+            document.getElementById('nailHealing').textContent = data.nail_analysis.healing_time_weeks + ' weeks';
+            document.getElementById('recBadge').textContent = data.recommendation.toUpperCase();
+            document.getElementById('recBadge').className = `badge bg-${data.recommendation === 'plate' ? 'primary' : 'success'}`;
+            document.getElementById('recReason').textContent = data.recommendation_reason;
+
+            // Update 3D model fixation type
+            if (fractureModel) {
+                fractureModel.setFixationType(data.recommendation);
+            }
+        }
+
+        calculateHealing();
+    }
+
+    async function calculateHealing() {
+        const bodyWeight = parseFloat(document.getElementById('bodyWeight').value);
+        const fractureType = document.getElementById('fractureType').value;
+        const weeks = parseInt(document.getElementById('weeksPostInjury').value);
+        const smoking = document.getElementById('smoking').checked;
+        const diabetes = document.getElementById('diabetes').checked;
+
+        const result = await apiCall('/fracture/healing', {
+            body_weight_kg: bodyWeight,
+            fracture_type: fractureType,
+            weeks_post_injury: weeks,
+            smoking: smoking,
+            diabetes: diabetes
+        });
+
+        if (result.success) {
+            const data = result.data;
+
+            // Update healing display
+            const progress = Math.round(data.healing_progress_percent);
+            document.getElementById('healingPercent').textContent = progress + '%';
+            document.getElementById('healingDisplay').textContent = progress + '%';
+            document.getElementById('callusStrength').textContent = data.estimated_callus_strength_percent;
+
+            // Update healing circle color
+            const circle = document.getElementById('healingCircle');
+            if (progress < 30) {
+                circle.style.background = 'linear-gradient(135deg, #dc3545 0%, #fd7e14 100%)';
+            } else if (progress < 70) {
+                circle.style.background = 'linear-gradient(135deg, #ffc107 0%, #20c997 100%)';
+            } else {
+                circle.style.background = 'linear-gradient(135deg, #198754 0%, #20c997 100%)';
+            }
+
+            // Update stage display
+            document.getElementById('stageDisplay').textContent = data.current_stage.split(' ')[0];
+            updateTimelineStages(weeks);
+
+            // Weight bearing recommendation
+            document.getElementById('wbStatus').textContent = data.weight_bearing_recommendation;
+            document.getElementById('wbDisplay').textContent = getWBShort(data.weight_bearing_recommendation);
+            document.getElementById('wbDetail').textContent = data.optimal_loading.note;
+
+            // Estimated total healing time
+            const baseHealing = fractureType === 'comminuted' ? 16 : fractureType === 'simple_transverse' ? 10 : 12;
+            const healingMultiplier = smoking ? 1.5 : 1;
+            const diabetesMultiplier = diabetes ? 1.3 : 1;
+            const totalWeeks = Math.round(baseHealing * healingMultiplier * diabetesMultiplier);
+            document.getElementById('healingWeeks').textContent = totalWeeks + ' wks';
+
+            // Update 3D model healing
+            if (fractureModel) {
+                fractureModel.setHealingProgress(data.healing_progress_percent);
+            }
+
+            // Risk factors
+            const riskHtml = data.risk_factors.map(f =>
+                `<span class="badge bg-warning text-dark">${f}</span>`
+            ).join('');
+            document.getElementById('riskFactorsList').innerHTML = riskHtml || '<span class="text-muted">No additional risk factors</span>';
+
+            // Update patient explanation
+            updatePatientExplanation(weeks, data.current_stage, smoking, progress);
+
+            // Update insights
+            updateInsights(weeks, smoking, diabetes, progress);
+        }
+    }
+
+    function updateTimelineStages(weeks) {
+        const stages = ['stage1', 'stage2', 'stage3', 'stage4'];
+        const thresholds = [2, 6, 12, 24];
+
+        stages.forEach((stage, i) => {
+            const el = document.getElementById(stage);
+            el.classList.remove('active', 'completed');
+
+            if (weeks >= thresholds[i]) {
+                el.classList.add('completed');
+            } else if (i === 0 || weeks >= thresholds[i-1]) {
+                el.classList.add('active');
+            }
+        });
+    }
+
+    function getWBShort(recommendation) {
+        if (recommendation.toLowerCase().includes('non')) return 'NWB';
+        if (recommendation.toLowerCase().includes('partial')) return 'PWB';
+        if (recommendation.toLowerCase().includes('full')) return 'FWB';
+        return 'WBAT';
+    }
+
+    function updatePatientExplanation(weeks, stage, smoking, progress) {
+        let explanation = '';
+
+        if (weeks === 0) {
+            explanation = `"Right after surgery, your body starts the healing process immediately. The metal plate ` +
+                `is like scaffolding on a construction site - it holds everything steady while your body builds ` +
+                `new bone to bridge the gap. This first phase is all about inflammation and cleaning up."`;
+        } else if (weeks <= 2) {
+            explanation = `"At ${weeks} weeks, your body is still in the early inflammation phase. Blood clots form ` +
+                `around the fracture, and special cells are arriving to start building new bone. The plate is doing ` +
+                `most of the work right now - about 80% of the load."`;
+        } else if (weeks <= 6) {
+            explanation = `"At ${weeks} weeks, you're in the soft callus phase. Your body has created a rubbery ` +
+                `bridge of cartilage around the break. It's not bone yet, but it's the foundation. ` +
+                `You're about ${progress}% healed."`;
+        } else if (weeks <= 12) {
+            explanation = `"At ${weeks} weeks, the soft callus is hardening into real bone - we call this the ` +
+                `hard callus phase. The bone is getting stronger every day. You're now ${progress}% healed, ` +
+                `and the bone is starting to share more of the load with the plate."`;
+        } else {
+            explanation = `"At ${weeks} weeks, you're in the remodeling phase. The new bone is reorganizing ` +
+                `itself to be as strong as the original. You're ${progress}% healed. The bone is now doing ` +
+                `most of the work - the plate is mainly a backup."`;
+        }
+
+        if (smoking) {
+            explanation = explanation.slice(0, -1) + ` However, smoking significantly slows this process - ` +
+                `your healing is delayed by 30-50% compared to non-smokers."`;
+        }
+
+        document.getElementById('explanationText').textContent = explanation;
+    }
+
+    function updateInsights(weeks, smoking, diabetes, progress) {
+        const insights = [];
+
+        if (weeks < 6) {
+            insights.push({ icon: 'hourglass-split', color: 'info', text: 'Early healing phase - be patient' });
+        } else if (weeks < 12) {
+            insights.push({ icon: 'arrow-up', color: 'success', text: 'Bone is actively forming' });
+        } else {
+            insights.push({ icon: 'check-circle', color: 'success', text: 'Advanced healing - bone remodeling' });
+        }
+
+        if (smoking) {
+            insights.push({ icon: 'x-circle', color: 'danger', text: 'Smoking delays healing by 30-50%' });
+        }
+
+        if (diabetes) {
+            insights.push({ icon: 'exclamation-triangle', color: 'warning', text: 'Diabetes may slow healing' });
+        }
+
+        insights.push({ icon: 'info-circle', color: 'primary', text: 'Some motion helps stimulate bone growth' });
+
+        if (progress >= 80) {
+            insights.push({ icon: 'star', color: 'success', text: 'Excellent progress toward full union' });
+        }
+
+        const html = insights.map(i =>
+            `<div class="insight-item"><i class="bi bi-${i.icon} text-${i.color}"></i> ${i.text}</div>`
+        ).join('');
+
+        document.getElementById('keyInsights').innerHTML = html;
+    }
+</script>
+{% endblock %}

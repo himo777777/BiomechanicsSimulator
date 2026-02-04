@@ -1,0 +1,436 @@
+{% extends "base.html" %}
+
+{% block title %}Knee Kinematics - BiomechanicsSimulator{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Breadcrumb -->
+    <div class="clinical-breadcrumb">
+        <a href="/">Home</a>
+        <span class="separator">/</span>
+        <span class="current">Knee Kinematics</span>
+    </div>
+
+    <!-- Page Header -->
+    <div class="page-header">
+        <div class="d-flex justify-content-between align-items-start">
+            <div>
+                <h1><i class="bi bi-gear me-2"></i>Knee Kinematics</h1>
+                <p>How knee forces change with flexion angle and activity</p>
+            </div>
+            <button class="btn btn-outline-secondary btn-sm" onclick="toggleFullscreen()">
+                <i class="bi bi-fullscreen"></i> Fullscreen
+            </button>
+        </div>
+    </div>
+
+    <!-- Dual View Layout -->
+    <div class="dual-view">
+        <!-- Main Content -->
+        <div class="dual-view-main">
+            <!-- 3D Model -->
+            <div class="clinical-card mb-4">
+                <div class="visualization-container" id="kneeVisualization">
+                    <div id="kneeModel3D" style="width: 100%; height: 100%; min-height: 350px;"></div>
+                    <div class="visualization-controls">
+                        <button class="visualization-btn" onclick="resetKneeView()" title="Reset View">
+                            <i class="bi bi-house"></i>
+                        </button>
+                    </div>
+                    <div class="visualization-legend">
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #f5e6d3;"></div>
+                            <span>Bone</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #ffc107;"></div>
+                            <span>Patella</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #ef4444;"></div>
+                            <span>Forces</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Key Metrics -->
+            <div class="metric-grid">
+                <div class="metric-card">
+                    <div class="metric-value"><span id="tfLoad">0</span><span class="metric-unit">×</span></div>
+                    <div class="metric-label">Body Weight (Tibiofemoral)</div>
+                </div>
+                <div class="metric-card success">
+                    <div class="metric-value"><span id="pfForce">0</span><span class="metric-unit">N</span></div>
+                    <div class="metric-label">Patellofemoral Force</div>
+                </div>
+                <div class="metric-card warning">
+                    <div class="metric-value"><span id="lateralForce">0</span><span class="metric-unit">N</span></div>
+                    <div class="metric-label">Lateral Force</div>
+                </div>
+            </div>
+
+            <!-- Patient Explanation -->
+            <div id="patientExplanationBox" class="patient-only" style="display: none;">
+                <div class="patient-explanation">
+                    <div class="patient-explanation-icon">🦵</div>
+                    <h6>What This Means For Your Knee</h6>
+                    <p id="patientExplanationText">
+                        When you bend your knee deeply (like squatting), the force behind your kneecap increases dramatically.
+                        At full squat, your kneecap can experience forces up to 7 times your body weight!
+                    </p>
+                </div>
+            </div>
+
+            <!-- Risk Assessment -->
+            <div class="clinical-card mb-4">
+                <div class="clinical-card-header">
+                    <h5><i class="bi bi-shield-check me-2"></i>Risk Assessment</h5>
+                </div>
+                <div class="clinical-card-body">
+                    <div class="alert" id="riskAlert">
+                        <span id="riskText">Adjust parameters to see risk assessment</span>
+                    </div>
+                    <div id="riskFactors"></div>
+                </div>
+            </div>
+
+            <!-- Charts (Clinical Only) -->
+            <div class="row clinical-only">
+                <div class="col-md-6 mb-4">
+                    <div class="clinical-card h-100">
+                        <div class="clinical-card-header">
+                            <h5><i class="bi bi-bar-chart me-2"></i>Load by Activity</h5>
+                        </div>
+                        <div class="clinical-card-body">
+                            <div style="height: 200px;">
+                                <canvas id="activityChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 mb-4">
+                    <div class="clinical-card h-100">
+                        <div class="clinical-card-header">
+                            <h5><i class="bi bi-graph-up me-2"></i>Force vs Flexion</h5>
+                        </div>
+                        <div class="clinical-card-body">
+                            <div style="height: 200px;">
+                                <canvas id="flexionChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Key Insights -->
+            <div class="clinical-card">
+                <div class="clinical-card-header">
+                    <h5><i class="bi bi-lightbulb me-2"></i>Key Insights</h5>
+                </div>
+                <div class="clinical-card-body">
+                    <div class="insights-grid">
+                        <div class="insights-section">
+                            <h6>Biomechanical Facts</h6>
+                            <ul class="insights-list">
+                                <li>PF force increases with flexion angle</li>
+                                <li>At 90° flexion: 6-7× body weight</li>
+                                <li>Stairs generate more force than walking</li>
+                            </ul>
+                        </div>
+                        <div class="insights-section">
+                            <h6>Clinical Implications</h6>
+                            <ul class="insights-list">
+                                <li>Avoid deep squats with knee OA</li>
+                                <li>Use rails when climbing stairs</li>
+                                <li>Quadriceps strength reduces PF stress</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar Controls -->
+        <div class="dual-view-sidebar">
+            <!-- Quick Scenarios -->
+            <div class="control-panel">
+                <h6 class="mb-3"><i class="bi bi-lightning me-2"></i>Quick Scenarios</h6>
+                <div class="preset-buttons">
+                    <button class="preset-btn active" data-preset="normal" onclick="applyKneePreset('normal')">
+                        Normal
+                    </button>
+                    <button class="preset-btn" data-preset="deepSquat" onclick="applyKneePreset('deepSquat')">
+                        Deep Squat
+                    </button>
+                    <button class="preset-btn" data-preset="stairs" onclick="applyKneePreset('stairs')">
+                        Stairs
+                    </button>
+                </div>
+            </div>
+
+            <!-- Parameters -->
+            <div class="control-panel">
+                <h6 class="mb-3"><i class="bi bi-sliders me-2"></i>Parameters</h6>
+
+                <!-- Body Weight -->
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>Body Weight</span>
+                        <span class="control-value" id="weightValue">80 kg</span>
+                    </div>
+                    <input type="range" class="control-slider" id="bodyWeight"
+                           min="40" max="150" value="80" step="1"
+                           oninput="updateSliderValue('bodyWeight', 'weightValue', ' kg'); calculate()">
+                </div>
+
+                <!-- Knee Flexion -->
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>Knee Flexion</span>
+                        <span class="control-value" id="flexionValue">45°</span>
+                    </div>
+                    <input type="range" class="control-slider" id="kneeFlexion"
+                           min="0" max="140" value="45" step="5"
+                           oninput="updateSliderValue('kneeFlexion', 'flexionValue', '°'); calculate()">
+                    <div class="control-hint">0° = straight, 140° = deep squat</div>
+                </div>
+
+                <!-- Activity -->
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>Activity</span>
+                    </div>
+                    <select class="form-select form-select-sm" id="activity" onchange="calculateActivity()">
+                        <option value="lying">Lying</option>
+                        <option value="standing">Standing</option>
+                        <option value="walking" selected>Walking</option>
+                        <option value="stairs_up">Stairs Up</option>
+                        <option value="stairs_down">Stairs Down</option>
+                        <option value="squatting">Squatting</option>
+                        <option value="running">Running</option>
+                        <option value="jumping_landing">Jumping</option>
+                    </select>
+                </div>
+
+                <!-- Q-Angle (Clinical Only) -->
+                <div class="control-group clinical-only">
+                    <div class="control-label">
+                        <span>Q-Angle</span>
+                        <span class="control-value" id="qAngleValue">14°</span>
+                    </div>
+                    <input type="range" class="control-slider" id="qAngle"
+                           min="8" max="25" value="14" step="1"
+                           oninput="updateSliderValue('qAngle', 'qAngleValue', '°'); calculate()">
+                    <div class="control-hint">Normal: M 10-14°, F 14-18°</div>
+                </div>
+            </div>
+
+            <!-- Theory Box -->
+            <div class="control-panel clinical-only">
+                <h6 class="mb-3"><i class="bi bi-mortarboard me-2"></i>Key Concept</h6>
+                <p class="small text-muted mb-0">
+                    Patellofemoral contact force increases exponentially with knee flexion.
+                    The patella acts as a pulley for the quadriceps, but at high flexion angles,
+                    this creates enormous compressive forces.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/three-models.js') }}"></script>
+<script>
+    let activityChart = null;
+    let flexionChart = null;
+    let kneeModel = null;
+
+    // Knee presets
+    const kneePresets = {
+        normal: { bodyWeight: 80, kneeFlexion: 45, qAngle: 14, activity: 'walking' },
+        deepSquat: { bodyWeight: 80, kneeFlexion: 120, qAngle: 14, activity: 'squatting' },
+        stairs: { bodyWeight: 80, kneeFlexion: 70, qAngle: 14, activity: 'stairs_down' }
+    };
+
+    function applyKneePreset(presetName) {
+        const preset = kneePresets[presetName];
+        if (!preset) return;
+
+        document.getElementById('bodyWeight').value = preset.bodyWeight;
+        document.getElementById('kneeFlexion').value = preset.kneeFlexion;
+        document.getElementById('qAngle').value = preset.qAngle;
+        document.getElementById('activity').value = preset.activity;
+
+        updateSliderValue('bodyWeight', 'weightValue', ' kg');
+        updateSliderValue('kneeFlexion', 'flexionValue', '°');
+        updateSliderValue('qAngle', 'qAngleValue', '°');
+
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.preset === presetName);
+        });
+
+        calculate();
+        calculateActivity();
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        initCharts();
+        init3DModel();
+        calculate();
+        calculateActivity();
+    });
+
+    function init3DModel() {
+        try {
+            kneeModel = new KneeModel3D('kneeModel3D');
+            window.addEventListener('resize', () => kneeModel.resize());
+        } catch (e) {
+            console.log('3D model not available:', e);
+        }
+    }
+
+    function resetKneeView() {
+        if (kneeModel && kneeModel.controls) {
+            kneeModel.controls.reset();
+        }
+    }
+
+    function initCharts() {
+        const activityCtx = document.getElementById('activityChart');
+        if (activityCtx) {
+            activityChart = new Chart(activityCtx, {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Load (× BW)',
+                        data: [],
+                        backgroundColor: 'rgba(14, 165, 233, 0.7)',
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        const flexionCtx = document.getElementById('flexionChart');
+        if (flexionCtx) {
+            flexionChart = new Chart(flexionCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'PF Force (N)',
+                        data: [],
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        fill: true,
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+    }
+
+    async function calculate() {
+        const bodyWeight = parseFloat(document.getElementById('bodyWeight').value);
+        const qAngle = parseFloat(document.getElementById('qAngle').value);
+        const flexion = parseFloat(document.getElementById('kneeFlexion').value);
+
+        const quadForce = bodyWeight * 9.81 * 2;
+
+        const result = await apiCall('/knee/patellofemoral', {
+            body_weight_kg: bodyWeight,
+            q_angle_deg: qAngle,
+            knee_flexion_deg: flexion,
+            quadriceps_force_n: quadForce
+        });
+
+        if (result.success) {
+            document.getElementById('pfForce').textContent = result.data.patellofemoral_force_n;
+            document.getElementById('lateralForce').textContent = result.data.lateral_force_n;
+
+            // Update 3D model
+            if (kneeModel) {
+                kneeModel.setFlexion(flexion);
+                kneeModel.updateForces(result.data.patellofemoral_force_n, result.data.lateral_force_n);
+            }
+
+            const risk = result.data.risk_assessment;
+            const riskAlert = document.getElementById('riskAlert');
+            riskAlert.className = `alert alert-${risk.level === 'low' ? 'success' : risk.level === 'moderate' ? 'warning' : 'danger'}`;
+            document.getElementById('riskText').innerHTML = `<strong>${risk.level.toUpperCase()} RISK:</strong> ${risk.factors[0] || 'Normal loading range'}`;
+
+            const factorsHtml = risk.factors.slice(1).map(f => `<li class="small">${f}</li>`).join('');
+            document.getElementById('riskFactors').innerHTML = factorsHtml ? `<ul class="mb-0">${factorsHtml}</ul>` : '';
+
+            // Update patient explanation
+            updateKneePatientExplanation(flexion, result.data.patellofemoral_force_n, bodyWeight);
+        }
+
+        const flexionRange = await apiCall('/knee/flexion-range', { body_weight_kg: bodyWeight, q_angle_deg: qAngle });
+        if (flexionRange.success && flexionChart) {
+            flexionChart.data.labels = flexionRange.data.map(d => `${d.knee_flexion_deg}°`);
+            flexionChart.data.datasets[0].data = flexionRange.data.map(d => d.patellofemoral_force_n);
+            flexionChart.update('none');
+        }
+    }
+
+    function updateKneePatientExplanation(flexion, force, bodyWeight) {
+        const el = document.getElementById('patientExplanationText');
+        if (!el) return;
+
+        const forceMultiple = (force / (bodyWeight * 9.81)).toFixed(1);
+
+        if (flexion < 45) {
+            el.innerHTML = `At this shallow bend (${flexion}°), the force on your kneecap is relatively low -
+                about <span class="highlight">${forceMultiple} times your body weight</span>.
+                This is comfortable for most knees.`;
+        } else if (flexion < 90) {
+            el.innerHTML = `At ${flexion}° of bend, your kneecap is working harder.
+                The force is now <span class="highlight">${forceMultiple} times your body weight</span>.
+                This is similar to climbing stairs.`;
+        } else {
+            el.innerHTML = `At this deep bend (${flexion}°), your kneecap experiences very high forces -
+                <span class="highlight">${forceMultiple} times your body weight</span>!
+                This explains why deep squatting can be painful with knee arthritis.`;
+        }
+    }
+
+    async function calculateActivity() {
+        const bodyWeight = parseFloat(document.getElementById('bodyWeight').value);
+        const activity = document.getElementById('activity').value;
+
+        const result = await apiCall('/knee/tibiofemoral', { body_weight_kg: bodyWeight, activity: activity });
+        if (result.success) {
+            document.getElementById('tfLoad').textContent = result.data.load_body_weight_multiple.toFixed(1);
+        }
+
+        const allActivities = await apiCall('/knee/all-activities', { body_weight_kg: bodyWeight });
+        if (allActivities.success && activityChart) {
+            const labels = allActivities.data.map(d => {
+                const name = d.activity.replace(/_/g, ' ');
+                return name.charAt(0).toUpperCase() + name.slice(1);
+            });
+            activityChart.data.labels = labels;
+            activityChart.data.datasets[0].data = allActivities.data.map(d => d.load_body_weight_multiple);
+            activityChart.update('none');
+        }
+    }
+</script>
+{% endblock %}

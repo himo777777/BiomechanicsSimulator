@@ -1,0 +1,278 @@
+{% extends "base.html" %}
+
+{% block title %}BiomechanicsSimulator - Clinical Education Tool{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Welcome Header -->
+    <div class="page-header">
+        <h1>Biomechanics Simulator</h1>
+        <p>Interactive visualization tools for explaining biomechanical concepts to patients</p>
+    </div>
+
+    <!-- Quick Patient Scenarios - Most Important Section -->
+    <div class="clinical-card mb-4">
+        <div class="clinical-card-header">
+            <h5><i class="bi bi-chat-left-quote me-2"></i>Common Patient Questions</h5>
+        </div>
+        <div class="clinical-card-body">
+            <p class="text-muted mb-4">Click any scenario to open the relevant simulator with preset values</p>
+            <div class="scenario-grid">
+                <div class="scenario-card" onclick="openScenario('hip', 'weight', '/hip/lever')">
+                    <div class="scenario-icon">
+                        <i class="bi bi-question-circle"></i>
+                    </div>
+                    <div class="scenario-title">"Why does my hip hurt when I walk?"</div>
+                    <p class="scenario-description">Show how hip joint forces increase with activity and weight</p>
+                </div>
+
+                <div class="scenario-card" onclick="openScenario('hip', 'weightLoss', '/hip/lever')">
+                    <div class="scenario-icon">
+                        <i class="bi bi-arrow-down-circle"></i>
+                    </div>
+                    <div class="scenario-title">"Why do I need to lose weight?"</div>
+                    <p class="scenario-description">Demonstrate the dramatic effect of weight loss on joint forces</p>
+                </div>
+
+                <div class="scenario-card" onclick="openScenario('hip', 'cane', '/hip/lever')">
+                    <div class="scenario-icon">
+                        <i class="bi bi-person-walking"></i>
+                    </div>
+                    <div class="scenario-title">"How does a walking stick help?"</div>
+                    <p class="scenario-description">Show how contralateral cane reduces hip joint loading</p>
+                </div>
+
+                <div class="scenario-card" onclick="openScenario('spine', 'sitting', '/spine/loading')">
+                    <div class="scenario-icon">
+                        <i class="bi bi-laptop"></i>
+                    </div>
+                    <div class="scenario-title">"Why is sitting bad for my back?"</div>
+                    <p class="scenario-description">Visualize disc pressure changes with posture</p>
+                </div>
+
+                <div class="scenario-card" onclick="openScenario('knee', 'squat', '/knee/kinematics')">
+                    <div class="scenario-icon">
+                        <i class="bi bi-arrow-down-up"></i>
+                    </div>
+                    <div class="scenario-title">"Why does squatting hurt my knees?"</div>
+                    <p class="scenario-description">Show patellofemoral forces increasing with flexion</p>
+                </div>
+
+                <div class="scenario-card" onclick="openScenario('shoulder', 'overhead', '/shoulder/mechanics')">
+                    <div class="scenario-icon">
+                        <i class="bi bi-hand-index"></i>
+                    </div>
+                    <div class="scenario-title">"Why can't I lift my arm?"</div>
+                    <p class="scenario-description">Demonstrate the impingement zone during abduction</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Simulator Grid -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <h5 class="mb-3"><i class="bi bi-grid me-2"></i>All Simulators</h5>
+        </div>
+
+        <!-- Hip -->
+        <div class="col-md-6 col-lg-4 mb-3">
+            <div class="clinical-card h-100" style="cursor: pointer;" onclick="window.location='/hip/lever'">
+                <div class="clinical-card-body">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="scenario-icon me-3" style="width: 48px; height: 48px; min-width: 48px;">
+                            <i class="bi bi-arrow-left-right"></i>
+                        </div>
+                        <div>
+                            <h6 class="mb-1">Hip Joint Forces</h6>
+                            <small class="text-muted">Charnley lever arm mechanics</small>
+                        </div>
+                    </div>
+                    <p class="small text-muted mb-0">Calculate joint reaction forces based on body weight, lever arms, and activity level.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-4 mb-3">
+            <div class="clinical-card h-100" style="cursor: pointer;" onclick="window.location='/hip/pelvic'">
+                <div class="clinical-card-body">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="scenario-icon me-3" style="width: 48px; height: 48px; min-width: 48px; background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);">
+                            <i class="bi bi-rulers"></i>
+                        </div>
+                        <div>
+                            <h6 class="mb-1">Pelvic Balance</h6>
+                            <small class="text-muted">PI / PT / SS relationships</small>
+                        </div>
+                    </div>
+                    <p class="small text-muted mb-0">Explore spinopelvic parameters and their impact on hip stability.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Knee -->
+        <div class="col-md-6 col-lg-4 mb-3">
+            <div class="clinical-card h-100" style="cursor: pointer;" onclick="window.location='/knee/kinematics'">
+                <div class="clinical-card-body">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="scenario-icon me-3" style="width: 48px; height: 48px; min-width: 48px; background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+                            <i class="bi bi-gear"></i>
+                        </div>
+                        <div>
+                            <h6 class="mb-1">Knee Kinematics</h6>
+                            <small class="text-muted">Motion and forces</small>
+                        </div>
+                    </div>
+                    <p class="small text-muted mb-0">Visualize knee flexion, patellofemoral forces, and ligament tension.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Shoulder -->
+        <div class="col-md-6 col-lg-4 mb-3">
+            <div class="clinical-card h-100" style="cursor: pointer;" onclick="window.location='/shoulder/mechanics'">
+                <div class="clinical-card-body">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="scenario-icon me-3" style="width: 48px; height: 48px; min-width: 48px; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
+                            <i class="bi bi-arrows-angle-expand"></i>
+                        </div>
+                        <div>
+                            <h6 class="mb-1">Shoulder Mechanics</h6>
+                            <small class="text-muted">Impingement & rotator cuff</small>
+                        </div>
+                    </div>
+                    <p class="small text-muted mb-0">Demonstrate subacromial space and impingement during abduction.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Spine -->
+        <div class="col-md-6 col-lg-4 mb-3">
+            <div class="clinical-card h-100" style="cursor: pointer;" onclick="window.location='/spine/loading'">
+                <div class="clinical-card-body">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="scenario-icon me-3" style="width: 48px; height: 48px; min-width: 48px; background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);">
+                            <i class="bi bi-box-seam"></i>
+                        </div>
+                        <div>
+                            <h6 class="mb-1">Spine Loading</h6>
+                            <small class="text-muted">Disc pressure & posture</small>
+                        </div>
+                    </div>
+                    <p class="small text-muted mb-0">Show how posture and lifting affect intervertebral disc pressure.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Fracture -->
+        <div class="col-md-6 col-lg-4 mb-3">
+            <div class="clinical-card h-100" style="cursor: pointer;" onclick="window.location='/fracture/analysis'">
+                <div class="clinical-card-body">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="scenario-icon me-3" style="width: 48px; height: 48px; min-width: 48px; background: linear-gradient(135deg, #64748b 0%, #475569 100%);">
+                            <i class="bi bi-bandaid"></i>
+                        </div>
+                        <div>
+                            <h6 class="mb-1">Fracture Healing</h6>
+                            <small class="text-muted">Fixation & progression</small>
+                        </div>
+                    </div>
+                    <p class="small text-muted mb-0">Compare plate vs nail fixation and visualize healing timeline.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mode Explanation -->
+    <div class="row">
+        <div class="col-lg-6 mb-4">
+            <div class="clinical-card h-100">
+                <div class="clinical-card-header">
+                    <h5><i class="bi bi-clipboard2-pulse me-2"></i>Clinical Mode</h5>
+                </div>
+                <div class="clinical-card-body">
+                    <p class="mb-3">Full access to all parameters and technical details:</p>
+                    <ul class="mb-0">
+                        <li>Adjustable lever arms (L1/L2)</li>
+                        <li>Pathology simulation options</li>
+                        <li>Detailed force breakdowns</li>
+                        <li>Activity comparison charts</li>
+                        <li>Academic references</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6 mb-4">
+            <div class="clinical-card h-100" style="background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);">
+                <div class="clinical-card-header" style="background: transparent; border-bottom-color: rgba(14, 165, 233, 0.2);">
+                    <h5><i class="bi bi-person-heart me-2"></i>Patient Mode</h5>
+                </div>
+                <div class="clinical-card-body">
+                    <p class="mb-3">Simplified view for patient consultations:</p>
+                    <ul class="mb-0">
+                        <li>Large, clear visualizations</li>
+                        <li>Simple weight and activity controls</li>
+                        <li>Plain-language explanations</li>
+                        <li>Everyday analogies</li>
+                        <li>No technical jargon</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Tips -->
+    <div class="clinical-card">
+        <div class="clinical-card-header">
+            <h5><i class="bi bi-lightbulb me-2"></i>Tips for Patient Consultations</h5>
+        </div>
+        <div class="clinical-card-body">
+            <div class="row">
+                <div class="col-md-4 mb-3 mb-md-0">
+                    <h6><i class="bi bi-1-circle me-2 text-primary"></i>Start Simple</h6>
+                    <p class="small text-muted mb-0">Begin with the "Normal" preset, then adjust one parameter at a time to show the effect.</p>
+                </div>
+                <div class="col-md-4 mb-3 mb-md-0">
+                    <h6><i class="bi bi-2-circle me-2 text-primary"></i>Use Comparisons</h6>
+                    <p class="small text-muted mb-0">Toggle between "Normal" and "Obese" presets to dramatically show the impact of weight.</p>
+                </div>
+                <div class="col-md-4">
+                    <h6><i class="bi bi-3-circle me-2 text-primary"></i>Patient Mode</h6>
+                    <p class="small text-muted mb-0">Switch to Patient Mode for larger text and simplified explanations during discussions.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Disclaimer -->
+    <div class="alert alert-secondary mt-4 mb-0">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-info-circle me-3 fs-4"></i>
+            <div>
+                <strong>Educational Tool</strong>
+                <p class="mb-0 small">These simulators are designed to help explain biomechanical concepts to patients. They use simplified models and should not be used for clinical decision-making or surgical planning.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Open scenario with preset parameters
+    function openScenario(joint, scenario, url) {
+        // Store the scenario in sessionStorage so the page can apply it
+        sessionStorage.setItem('biomechanics-scenario', JSON.stringify({
+            joint: joint,
+            scenario: scenario
+        }));
+        window.location = url;
+    }
+
+    // Keyboard shortcut for fullscreen
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'f' && !e.ctrlKey && !e.metaKey && document.activeElement.tagName !== 'INPUT') {
+            toggleFullscreen();
+        }
+    });
+</script>
+{% endblock %}

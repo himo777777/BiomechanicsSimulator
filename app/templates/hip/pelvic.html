@@ -1,0 +1,506 @@
+{% extends "base.html" %}
+
+{% block title %}Pelvic Spine Balance - BiomechanicsSimulator{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Breadcrumb -->
+    <div class="clinical-breadcrumb">
+        <a href="/">Home</a>
+        <span class="separator">/</span>
+        <span class="current">Pelvic Spine Balance</span>
+    </div>
+
+    <!-- Page Header -->
+    <div class="page-header">
+        <div class="d-flex justify-content-between align-items-start">
+            <div>
+                <h1><i class="bi bi-rulers me-2"></i>Pelvic Spine Balance</h1>
+                <p>How spine stiffness affects pelvic motion and hip stability</p>
+            </div>
+            <button class="btn btn-outline-secondary btn-sm" onclick="toggleFullscreen()">
+                <i class="bi bi-fullscreen"></i> Fullscreen
+            </button>
+        </div>
+    </div>
+
+    <!-- Dual View Layout -->
+    <div class="dual-view">
+        <!-- Main Content -->
+        <div class="dual-view-main">
+            <!-- Key Metrics -->
+            <div class="metric-grid">
+                <div class="metric-card">
+                    <div class="metric-value"><span id="piResult">50</span><span class="metric-unit">°</span></div>
+                    <div class="metric-label">Pelvic Incidence (PI)</div>
+                </div>
+                <div class="metric-card success">
+                    <div class="metric-value"><span id="ptResult">15</span><span class="metric-unit">°</span></div>
+                    <div class="metric-label">Pelvic Tilt (PT)</div>
+                </div>
+                <div class="metric-card dark">
+                    <div class="metric-value"><span id="ssResult">35</span><span class="metric-unit">°</span></div>
+                    <div class="metric-label">Sacral Slope (SS)</div>
+                </div>
+            </div>
+
+            <!-- Patient Explanation -->
+            <div id="patientExplanationBox" class="patient-only" style="display: none;">
+                <div class="patient-explanation">
+                    <div class="patient-explanation-icon">🦴</div>
+                    <h6>Why This Matters For Your Hip Replacement</h6>
+                    <p id="patientExplanationText">
+                        Your pelvis and spine work together like a seesaw. When you sit down, your pelvis tilts backward.
+                        If your spine is stiff (from arthritis or surgery), the pelvis has to compensate more - and that can
+                        affect how stable your hip replacement is.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Risk Assessment Card -->
+            <div class="clinical-card mb-4">
+                <div class="clinical-card-header">
+                    <div class="d-flex justify-content-between align-items-center w-100">
+                        <h5 class="mb-0"><i class="bi bi-shield-check me-2"></i>Hip Stability Risk</h5>
+                        <span class="badge fs-6" id="riskBadge">Low</span>
+                    </div>
+                </div>
+                <div class="clinical-card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-4 text-center mb-3 mb-md-0">
+                            <div class="mb-2">
+                                <small class="text-muted">Anteversion Change</small>
+                            </div>
+                            <div class="fs-2 fw-bold text-primary" id="anteversionChange">+0°</div>
+                            <small class="text-muted">Standing to sitting</small>
+                        </div>
+                        <div class="col-md-4 text-center mb-3 mb-md-0">
+                            <div class="mb-2">
+                                <small class="text-muted">Spine-Pelvis Mobility</small>
+                            </div>
+                            <div class="progress mb-2" style="height: 20px;">
+                                <div class="progress-bar" id="mobilityBar" role="progressbar" style="width: 100%;">100%</div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="alert mb-0" id="riskAlert">
+                                <i class="bi bi-info-circle me-2"></i>
+                                <span id="riskExplanation">Normal spinopelvic mobility</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Posture Comparison -->
+            <div class="clinical-card mb-4">
+                <div class="clinical-card-header">
+                    <h5 class="mb-0"><i class="bi bi-arrow-left-right me-2"></i>Standing vs Sitting</h5>
+                </div>
+                <div class="clinical-card-body">
+                    <div class="row text-center">
+                        <div class="col-5">
+                            <div class="p-3 bg-light rounded">
+                                <i class="bi bi-person-standing fs-1 text-primary mb-2 d-block"></i>
+                                <h6>Standing</h6>
+                                <div class="d-flex justify-content-center gap-4 mt-3">
+                                    <div>
+                                        <small class="text-muted d-block">PT</small>
+                                        <span class="fs-5 fw-bold" id="standPT">15°</span>
+                                    </div>
+                                    <div>
+                                        <small class="text-muted d-block">SS</small>
+                                        <span class="fs-5 fw-bold" id="standSS">35°</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-2 d-flex align-items-center justify-content-center">
+                            <div class="text-center">
+                                <i class="bi bi-arrow-right fs-2 text-muted"></i>
+                                <div class="badge bg-info mt-2" id="ptChange">+20°</div>
+                            </div>
+                        </div>
+                        <div class="col-5">
+                            <div class="p-3 bg-light rounded">
+                                <i class="bi bi-person-workspace fs-1 text-primary mb-2 d-block"></i>
+                                <h6>Sitting</h6>
+                                <div class="d-flex justify-content-center gap-4 mt-3">
+                                    <div>
+                                        <small class="text-muted d-block">PT</small>
+                                        <span class="fs-5 fw-bold" id="sitPT">35°</span>
+                                    </div>
+                                    <div>
+                                        <small class="text-muted d-block">SS</small>
+                                        <span class="fs-5 fw-bold" id="sitSS">15°</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cup Position Recommendation (Clinical Only) -->
+            <div class="clinical-card clinical-only">
+                <div class="clinical-card-header" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white;">
+                    <h5 class="mb-0"><i class="bi bi-crosshair me-2"></i>Cup Position Recommendation</h5>
+                </div>
+                <div class="clinical-card-body">
+                    <div class="row text-center">
+                        <div class="col-md-4">
+                            <small class="text-muted d-block mb-1">Standard Anteversion</small>
+                            <div class="fs-4 fw-bold" id="stdAnteversion">15°</div>
+                        </div>
+                        <div class="col-md-4">
+                            <small class="text-muted d-block mb-1">Adjustment Needed</small>
+                            <div class="fs-4 fw-bold text-warning" id="adjustment">+0°</div>
+                        </div>
+                        <div class="col-md-4">
+                            <small class="text-muted d-block mb-1">Recommended</small>
+                            <div class="fs-4 fw-bold text-success" id="recommendedAnt">15°</div>
+                        </div>
+                    </div>
+                    <hr>
+                    <p class="text-muted small mb-0" id="cupRationale">
+                        Standard cup positioning appropriate for patients with normal spine mobility.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Key Insights -->
+            <div class="clinical-card mt-4">
+                <div class="clinical-card-header">
+                    <h5><i class="bi bi-lightbulb me-2"></i>Key Insights</h5>
+                </div>
+                <div class="clinical-card-body">
+                    <div class="insights-grid">
+                        <div class="insights-section">
+                            <h6>Biomechanical Facts</h6>
+                            <ul class="insights-list">
+                                <li>PI is fixed - determined by anatomy</li>
+                                <li>PT increases when sitting (pelvis tilts back)</li>
+                                <li>Stiff spine = more pelvic tilt required</li>
+                            </ul>
+                        </div>
+                        <div class="insights-section">
+                            <h6>Clinical Implications</h6>
+                            <ul class="insights-list">
+                                <li>Spinal fusion increases dislocation risk</li>
+                                <li>May need adjusted cup anteversion</li>
+                                <li>Dual-mobility cups offer protection</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Fusion Chart (Clinical Only) -->
+            <div class="clinical-card clinical-only mt-4" id="fusionChartCard" style="display: none;">
+                <div class="clinical-card-header">
+                    <h5><i class="bi bi-graph-up me-2"></i>Fusion Progression Analysis</h5>
+                </div>
+                <div class="clinical-card-body">
+                    <div style="height: 250px;">
+                        <canvas id="fusionChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar Controls -->
+        <div class="dual-view-sidebar">
+            <!-- Quick Scenarios -->
+            <div class="control-panel">
+                <h6 class="mb-3"><i class="bi bi-lightning me-2"></i>Quick Scenarios</h6>
+                <div class="preset-buttons">
+                    <button class="preset-btn active" data-preset="normal" onclick="applyPelvicPreset('normal')">
+                        Normal
+                    </button>
+                    <button class="preset-btn" data-preset="stiffSpine" onclick="applyPelvicPreset('stiffSpine')">
+                        Stiff Spine
+                    </button>
+                    <button class="preset-btn" data-preset="fusion" onclick="applyPelvicPreset('fusion')">
+                        Fusion
+                    </button>
+                </div>
+            </div>
+
+            <!-- Parameters -->
+            <div class="control-panel">
+                <h6 class="mb-3"><i class="bi bi-sliders me-2"></i>Parameters</h6>
+
+                <!-- Pelvic Incidence -->
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>Pelvic Incidence (PI)</span>
+                        <span class="control-value" id="piValue">50°</span>
+                    </div>
+                    <input type="range" class="control-slider" id="pelvicIncidence"
+                           min="35" max="75" value="50" step="1"
+                           oninput="updateSliderValue('pelvicIncidence', 'piValue', '°'); calculate()">
+                    <div class="control-hint">Anatomical constant (normal: 48-53°)</div>
+                </div>
+
+                <!-- Lumbar Stiffness -->
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>Spine Stiffness</span>
+                        <span class="control-value" id="stiffnessValue">0%</span>
+                    </div>
+                    <input type="range" class="control-slider" id="lumbarStiffness"
+                           min="0" max="100" value="0" step="5"
+                           oninput="updateSliderValue('lumbarStiffness', 'stiffnessValue', '%'); calculate()">
+                    <div class="control-hint">0% = normal, 100% = complete fusion</div>
+                </div>
+
+                <!-- Posture Toggle -->
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>Current Posture</span>
+                    </div>
+                    <div class="btn-group w-100" role="group">
+                        <input type="radio" class="btn-check" name="posture" id="standing" value="standing" checked>
+                        <label class="btn btn-outline-primary btn-sm" for="standing">
+                            <i class="bi bi-person-standing me-1"></i>Standing
+                        </label>
+                        <input type="radio" class="btn-check" name="posture" id="sitting" value="sitting">
+                        <label class="btn btn-outline-primary btn-sm" for="sitting">
+                            <i class="bi bi-person-workspace me-1"></i>Sitting
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Analysis Button (Clinical Only) -->
+            <div class="control-panel clinical-only">
+                <button class="btn btn-outline-primary w-100" onclick="simulateFusion()">
+                    <i class="bi bi-graph-up me-2"></i>Analyze Fusion Impact
+                </button>
+            </div>
+
+            <!-- Theory Box -->
+            <div class="control-panel clinical-only">
+                <h6 class="mb-3"><i class="bi bi-mortarboard me-2"></i>Key Equation</h6>
+                <div class="bg-light p-3 rounded text-center mb-3">
+                    <code class="fs-5">PI = PT + SS</code>
+                </div>
+                <ul class="small text-muted mb-0">
+                    <li><strong>PI</strong> - Pelvic Incidence (fixed)</li>
+                    <li><strong>PT</strong> - Pelvic Tilt (posture-dependent)</li>
+                    <li><strong>SS</strong> - Sacral Slope (lordosis indicator)</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let fusionChart = null;
+
+    // Pelvic presets
+    const pelvicPresets = {
+        normal: { pelvicIncidence: 50, lumbarStiffness: 0 },
+        stiffSpine: { pelvicIncidence: 50, lumbarStiffness: 50 },
+        fusion: { pelvicIncidence: 50, lumbarStiffness: 100 }
+    };
+
+    function applyPelvicPreset(presetName) {
+        const preset = pelvicPresets[presetName];
+        if (!preset) return;
+
+        document.getElementById('pelvicIncidence').value = preset.pelvicIncidence;
+        document.getElementById('lumbarStiffness').value = preset.lumbarStiffness;
+
+        updateSliderValue('pelvicIncidence', 'piValue', '°');
+        updateSliderValue('lumbarStiffness', 'stiffnessValue', '%');
+
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.preset === presetName);
+        });
+
+        calculate();
+    }
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('input[name="posture"]').forEach(radio => {
+            radio.addEventListener('change', calculate);
+        });
+        calculate();
+    });
+
+    async function calculate() {
+        const pi = parseFloat(document.getElementById('pelvicIncidence').value);
+        const stiffness = parseFloat(document.getElementById('lumbarStiffness').value) / 100;
+        const posture = document.querySelector('input[name="posture"]:checked').value;
+
+        // Single posture calculation
+        const result = await apiCall('/pelvic/calculate', {
+            pelvic_incidence: pi,
+            posture: posture,
+            lumbar_stiffness: stiffness
+        });
+
+        if (result.success) {
+            const data = result.data;
+            document.getElementById('piResult').textContent = data.pelvic_incidence_deg;
+            document.getElementById('ptResult').textContent = data.pelvic_tilt_deg;
+            document.getElementById('ssResult').textContent = data.sacral_slope_deg;
+            document.getElementById('anteversionChange').textContent =
+                `${data.anteversion_change_deg >= 0 ? '+' : ''}${data.anteversion_change_deg}°`;
+
+            // Risk badge
+            const riskBadge = document.getElementById('riskBadge');
+            riskBadge.textContent = data.risk_level.charAt(0).toUpperCase() + data.risk_level.slice(1);
+            riskBadge.className = `badge fs-6 risk-${data.risk_level}`;
+
+            // Risk alert
+            const riskAlert = document.getElementById('riskAlert');
+            riskAlert.className = `alert alert-${data.risk_level === 'low' ? 'success' :
+                                                  data.risk_level === 'moderate' ? 'warning' : 'danger'} mb-0`;
+            document.getElementById('riskExplanation').textContent = data.risk_explanation;
+
+            // Update patient explanation
+            updatePatientExplanation(stiffness, data.risk_level);
+        }
+
+        // Comparison calculation
+        const comparison = await apiCall('/pelvic/compare', {
+            pelvic_incidence: pi,
+            lumbar_stiffness: stiffness
+        });
+
+        if (comparison.success) {
+            const data = comparison.data;
+            document.getElementById('standPT').textContent = `${data.standing.pelvic_tilt_deg}°`;
+            document.getElementById('standSS').textContent = `${data.standing.sacral_slope_deg}°`;
+            document.getElementById('sitPT').textContent = `${data.sitting.pelvic_tilt_deg}°`;
+            document.getElementById('sitSS').textContent = `${data.sitting.sacral_slope_deg}°`;
+            document.getElementById('ptChange').textContent = `${data.transition.pt_change_deg}°`;
+
+            // Mobility bar
+            const mobilityBar = document.getElementById('mobilityBar');
+            mobilityBar.style.width = `${data.transition.mobility_preserved_percent}%`;
+            mobilityBar.textContent = `${data.transition.mobility_preserved_percent}%`;
+            mobilityBar.className = `progress-bar ${
+                data.transition.mobility_preserved_percent > 70 ? 'bg-success' :
+                data.transition.mobility_preserved_percent > 30 ? 'bg-warning' : 'bg-danger'
+            }`;
+        }
+
+        // Cup position recommendation
+        const cupResult = await apiCall('/pelvic/cup-position', {
+            pelvic_incidence: pi,
+            lumbar_stiffness: stiffness
+        });
+
+        if (cupResult.success) {
+            const data = cupResult.data;
+            document.getElementById('stdAnteversion').textContent = `${data.standard_anteversion_deg}°`;
+            document.getElementById('adjustment').textContent =
+                `${data.adjustment_deg >= 0 ? '+' : ''}${data.adjustment_deg}°`;
+            document.getElementById('recommendedAnt').textContent = `${data.recommended_anteversion_deg}°`;
+            document.getElementById('cupRationale').textContent = data.rationale;
+        }
+    }
+
+    function updatePatientExplanation(stiffness, riskLevel) {
+        const explanationEl = document.getElementById('patientExplanationText');
+        if (!explanationEl) return;
+
+        if (stiffness < 0.3) {
+            explanationEl.innerHTML = `Your spine moves normally with your pelvis. When you sit down, your spine and pelvis
+                work together smoothly, like a well-oiled hinge. This is <span class="highlight">good news</span> for hip replacement stability.`;
+        } else if (stiffness < 0.7) {
+            explanationEl.innerHTML = `Your spine is somewhat stiff, so your pelvis has to do more work when you change positions.
+                Think of it like a rusty hinge - the pelvis has to <span class="highlight">tilt more</span> to compensate.
+                This needs to be considered when placing a hip replacement.`;
+        } else {
+            explanationEl.innerHTML = `With a fused or very stiff spine, almost all movement when sitting comes from your pelvis tilting backward.
+                This is like having a <span class="highlight">locked door hinge</span> - the whole door has to move instead.
+                Special care is needed with hip replacement to prevent dislocation.`;
+        }
+    }
+
+    async function simulateFusion() {
+        const pi = parseFloat(document.getElementById('pelvicIncidence').value);
+
+        const result = await apiCall('/pelvic/fusion-progression', {
+            pelvic_incidence: pi
+        });
+
+        if (result.success) {
+            document.getElementById('fusionChartCard').style.display = 'block';
+
+            const data = result.data;
+            const labels = data.map(d => `${d.stiffness_percent}%`);
+            const mobilityData = data.map(d => d.mobility_preserved);
+            const anteversionData = data.map(d => d.anteversion_change);
+
+            if (fusionChart) {
+                fusionChart.destroy();
+            }
+
+            const ctx = document.getElementById('fusionChart').getContext('2d');
+            fusionChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Mobility Preserved (%)',
+                            data: mobilityData,
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            fill: true,
+                            tension: 0.3,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: 'Anteversion Change (°)',
+                            data: anteversionData,
+                            borderColor: '#0ea5e9',
+                            backgroundColor: 'rgba(14, 165, 233, 0.1)',
+                            fill: true,
+                            tension: 0.3,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } },
+                    interaction: { mode: 'index', intersect: false },
+                    scales: {
+                        x: {
+                            title: { display: true, text: 'Spine Stiffness' },
+                            grid: { display: false }
+                        },
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: { display: true, text: 'Mobility (%)' },
+                            min: 0,
+                            max: 100
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: { display: true, text: 'Anteversion (°)' },
+                            grid: { drawOnChartArea: false }
+                        }
+                    }
+                }
+            });
+
+            document.getElementById('fusionChartCard').scrollIntoView({ behavior: 'smooth' });
+        }
+    }
+</script>
+{% endblock %}

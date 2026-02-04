@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}BiomechanicsSimulator{% endblock %}</title>
+
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- Clinical Professional Styling -->
+    <link href="{{ url_for('static', filename='css/clinical.css') }}" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Three.js for 3D models (using r128 which has stable legacy scripts) -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/renderers/CSS2DRenderer.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+
+    <style>
+        :root {
+            --bs-primary: #0d6efd;
+            --sidebar-width: 280px;
+        }
+
+        body {
+            min-height: 100vh;
+            background-color: #f8f9fa;
+        }
+
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 100vh;
+            width: var(--sidebar-width);
+            background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%);
+            padding: 1rem;
+            z-index: 1000;
+            overflow-y: auto;
+        }
+
+        .sidebar .nav-link {
+            color: rgba(255,255,255,0.7);
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            margin-bottom: 0.25rem;
+            transition: all 0.2s;
+        }
+
+        .sidebar .nav-link:hover {
+            color: #fff;
+            background-color: rgba(255,255,255,0.1);
+        }
+
+        .sidebar .nav-link.active {
+            color: #fff;
+            background-color: var(--bs-primary);
+        }
+
+        .sidebar .brand {
+            color: #fff;
+            font-size: 1.25rem;
+            font-weight: 600;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .main-content {
+            margin-left: var(--sidebar-width);
+            padding: 2rem;
+            min-height: 100vh;
+        }
+
+        .card {
+            border: none;
+            box-shadow: 0 0.125rem 0.25rem rgba(0,0,0,0.075);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0.5rem 1rem rgba(0,0,0,0.1);
+        }
+
+        .simulator-card {
+            cursor: pointer;
+        }
+
+        .simulator-card.coming-soon {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .result-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .result-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+        }
+
+        .result-label {
+            font-size: 0.875rem;
+            opacity: 0.9;
+        }
+
+        .form-range::-webkit-slider-thumb {
+            background: var(--bs-primary);
+        }
+
+        .risk-low { background-color: #198754 !important; }
+        .risk-moderate { background-color: #ffc107 !important; color: #000 !important; }
+        .risk-high { background-color: #dc3545 !important; }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+
+        /* 3D Model Labels - small and unobtrusive */
+        .model-label {
+            background: rgba(0, 0, 0, 0.5);
+            color: rgba(255, 255, 255, 0.9);
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 9px;
+            font-weight: 500;
+            white-space: nowrap;
+            pointer-events: none;
+            border-left: 2px solid #0d6efd;
+            opacity: 0.7;
+            transition: opacity 0.2s;
+        }
+        .model-label:hover { opacity: 1; }
+        .model-label.bone { border-left-color: #f5deb3; }
+        .model-label.muscle { border-left-color: #dc3545; }
+        .model-label.force { border-left-color: #ffc107; }
+        .model-label.joint { border-left-color: #0dcaf0; }
+        .model-label.danger { border-left-color: #dc3545; background: rgba(220, 53, 69, 0.6); }
+        .model-label.info { border-left-color: #0dcaf0; background: rgba(13, 202, 240, 0.6); }
+
+        .model-tooltip {
+            position: absolute;
+            background: linear-gradient(135deg, rgba(20, 25, 45, 0.95) 0%, rgba(30, 35, 55, 0.95) 100%);
+            color: #fff;
+            padding: 12px 16px;
+            border-radius: 10px;
+            font-size: 12px;
+            max-width: 280px;
+            pointer-events: none;
+            z-index: 1000;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4), 0 0 0 1px rgba(100, 140, 200, 0.2);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(100, 140, 200, 0.15);
+            animation: tooltipFadeIn 0.2s ease-out;
+            line-height: 1.5;
+        }
+
+        @keyframes tooltipFadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(5px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .model-tooltip h6 {
+            margin: 0 0 8px 0;
+            color: #0dcaf0;
+            font-size: 14px;
+            font-weight: 600;
+            border-bottom: 1px solid rgba(100, 140, 200, 0.2);
+            padding-bottom: 6px;
+        }
+
+        .model-tooltip p {
+            margin: 0 0 6px 0;
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .model-tooltip p:last-child {
+            margin-bottom: 0;
+        }
+
+        .model-tooltip strong {
+            color: #ffc107;
+        }
+
+        .force-legend {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.8);
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 11px;
+            color: #fff;
+        }
+
+        .force-legend-item {
+            display: flex;
+            align-items: center;
+            margin: 4px 0;
+        }
+
+        .force-legend-color {
+            width: 20px;
+            height: 4px;
+            margin-right: 8px;
+            border-radius: 2px;
+        }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+            }
+            .main-content {
+                margin-left: 0;
+            }
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="clinical-mode">
+    <!-- Sidebar -->
+    <nav class="sidebar clinical-sidebar">
+        <div class="brand">
+            <i class="bi bi-activity"></i> BiomechanicsSimulator
+        </div>
+
+        <!-- Mode Toggle -->
+        <div class="mode-toggle">
+            <button class="mode-toggle-btn active" data-mode="clinical" onclick="setViewMode('clinical')">
+                <i class="bi bi-clipboard2-pulse me-1"></i>Clinical
+            </button>
+            <button class="mode-toggle-btn" data-mode="patient" onclick="setViewMode('patient')">
+                <i class="bi bi-person-heart me-1"></i>Patient
+            </button>
+        </div>
+
+        <ul class="nav flex-column clinical-nav">
+            <li class="nav-item">
+                <a class="clinical-nav-link {% if request.endpoint == 'main.index' %}active{% endif %}" href="/">
+                    <i class="bi bi-house-door"></i> <span>Home</span>
+                </a>
+            </li>
+
+            <li class="nav-item mt-3">
+                <div class="clinical-nav-label">HIP</div>
+            </li>
+            <li class="nav-item">
+                <a class="clinical-nav-link {% if request.endpoint == 'main.hip_lever' %}active{% endif %}" href="/hip/lever">
+                    <i class="bi bi-arrow-left-right"></i> <span>Joint Forces</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="clinical-nav-link {% if request.endpoint == 'main.hip_pelvic' %}active{% endif %}" href="/hip/pelvic">
+                    <i class="bi bi-rulers"></i> <span>Pelvic Balance</span>
+                </a>
+            </li>
+
+            <li class="nav-item mt-3">
+                <div class="clinical-nav-label">KNEE</div>
+            </li>
+            <li class="nav-item">
+                <a class="clinical-nav-link {% if request.endpoint == 'main.knee_kinematics' %}active{% endif %}" href="/knee/kinematics">
+                    <i class="bi bi-gear"></i> <span>Kinematics</span>
+                </a>
+            </li>
+
+            <li class="nav-item mt-3">
+                <div class="clinical-nav-label">SHOULDER</div>
+            </li>
+            <li class="nav-item">
+                <a class="clinical-nav-link {% if request.endpoint == 'main.shoulder_mechanics' %}active{% endif %}" href="/shoulder/mechanics">
+                    <i class="bi bi-arrows-angle-expand"></i> <span>Mechanics</span>
+                </a>
+            </li>
+
+            <li class="nav-item mt-3">
+                <div class="clinical-nav-label">SPINE</div>
+            </li>
+            <li class="nav-item">
+                <a class="clinical-nav-link {% if request.endpoint == 'main.spine_loading' %}active{% endif %}" href="/spine/loading">
+                    <i class="bi bi-box-seam"></i> <span>Disc Loading</span>
+                </a>
+            </li>
+
+            <li class="nav-item mt-3">
+                <div class="clinical-nav-label">TRAUMA</div>
+            </li>
+            <li class="nav-item">
+                <a class="clinical-nav-link {% if request.endpoint == 'main.fracture_analysis' %}active{% endif %}" href="/fracture/analysis">
+                    <i class="bi bi-bandaid"></i> <span>Fracture Healing</span>
+                </a>
+            </li>
+        </ul>
+
+        <div class="mt-auto pt-4 border-top border-secondary">
+            <small class="text-muted px-3">
+                Educational tool for orthopedic biomechanics.
+                Not for clinical decision-making.
+            </small>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content clinical-main">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Common JS utilities -->
+    <script>
+        // ====================================
+        // View Mode Management
+        // ====================================
+        function setViewMode(mode) {
+            const body = document.body;
+            const buttons = document.querySelectorAll('.mode-toggle-btn');
+
+            // Update body class
+            body.classList.remove('clinical-mode', 'patient-mode');
+            body.classList.add(mode + '-mode');
+
+            // Update button states
+            buttons.forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.mode === mode);
+            });
+
+            // Store preference
+            localStorage.setItem('biomechanics-view-mode', mode);
+
+            // Dispatch event for other components to react
+            window.dispatchEvent(new CustomEvent('viewModeChanged', { detail: { mode } }));
+
+            // Update any patient explanation boxes visibility
+            updatePatientExplanations(mode);
+        }
+
+        function updatePatientExplanations(mode) {
+            const patientElements = document.querySelectorAll('.patient-explanation, .patient-only');
+            const clinicalElements = document.querySelectorAll('.clinical-only');
+
+            patientElements.forEach(el => {
+                el.style.display = mode === 'patient' ? '' : 'none';
+            });
+
+            clinicalElements.forEach(el => {
+                el.style.display = mode === 'clinical' ? '' : 'none';
+            });
+        }
+
+        function toggleFullscreen() {
+            document.body.classList.toggle('fullscreen-mode');
+        }
+
+        // Initialize view mode from localStorage
+        document.addEventListener('DOMContentLoaded', function() {
+            const savedMode = localStorage.getItem('biomechanics-view-mode') || 'clinical';
+            setViewMode(savedMode);
+        });
+
+        // ====================================
+        // Utility Functions
+        // ====================================
+
+        // API call helper
+        async function apiCall(endpoint, data) {
+            try {
+                const response = await fetch(`/api${endpoint}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(data),
+                });
+                return await response.json();
+            } catch (error) {
+                console.error('API Error:', error);
+                return { error: 'Network error' };
+            }
+        }
+
+        // Format number with units
+        function formatValue(value, unit, decimals = 1) {
+            return `${value.toFixed(decimals)} ${unit}`;
+        }
+
+        // Update slider value display
+        function updateSliderValue(sliderId, displayId, unit = '') {
+            const slider = document.getElementById(sliderId);
+            const display = document.getElementById(displayId);
+            if (slider && display) {
+                display.textContent = `${slider.value}${unit}`;
+            }
+        }
+
+        // ====================================
+        // Clinical Scenario Presets
+        // ====================================
+        const clinicalPresets = {
+            hip: {
+                normal: { bodyWeight: 75, l1: 10, l2: 5, activity: 'walking' },
+                obese: { bodyWeight: 110, l1: 12, l2: 4, activity: 'walking' },
+                osteoarthritis: { bodyWeight: 80, l1: 10, l2: 3.5, activity: 'walking', neckShortening: 1 },
+                postTHR: { bodyWeight: 80, l1: 10, l2: 5.5, activity: 'walking' },
+                withCane: { bodyWeight: 80, l1: 7, l2: 5, activity: 'walking' }
+            }
+        };
+
+        function applyPreset(joint, presetName) {
+            const preset = clinicalPresets[joint]?.[presetName];
+            if (!preset) return;
+
+            // Apply values to form controls
+            Object.entries(preset).forEach(([key, value]) => {
+                const element = document.getElementById(key);
+                if (element) {
+                    element.value = value;
+                    // Trigger input event for sliders
+                    element.dispatchEvent(new Event('input'));
+                }
+            });
+
+            // Update preset button states
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.preset === presetName);
+            });
+
+            // Trigger recalculation if function exists
+            if (typeof calculate === 'function') {
+                calculate();
+            }
+        }
+
+        // ====================================
+        // Patient Explanation Generator
+        // ====================================
+        function generatePatientExplanation(topic, values) {
+            const explanations = {
+                hipForce: (jrf, bw) => {
+                    const totalKg = Math.round(jrf * bw);
+                    return `When you walk, your hip joint carries about <span class="highlight">${jrf.toFixed(1)} times your body weight</span>. ` +
+                           `That's ${totalKg} kg of force! Think of it like carrying ${Math.round(totalKg/10)} heavy grocery bags on your hip with every step.`;
+                },
+                weightLoss: (currentBW, reduction) => {
+                    const forceReduction = Math.round(reduction * 3.5);
+                    return `If you lose ${reduction} kg, your hip joint will experience <span class="highlight">${forceReduction} kg less force</span> with every step. ` +
+                           `Over a day of walking (about 5,000 steps), that's ${Math.round(forceReduction * 5000 / 1000)} tonnes less total stress on your hip.`;
+                },
+                walkingAid: () => {
+                    return `Using a walking stick on the opposite side can reduce your hip joint force by up to <span class="highlight">30%</span>. ` +
+                           `The stick acts like an extra leg, sharing the load that your hip muscles would normally carry.`;
+                }
+            };
+
+            const generator = explanations[topic];
+            return generator ? generator(...values) : '';
+        }
+    </script>
+
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

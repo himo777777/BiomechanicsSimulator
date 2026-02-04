@@ -1,0 +1,593 @@
+{% extends "base.html" %}
+
+{% block title %}Shoulder Mechanics - BiomechanicsSimulator{% endblock %}
+
+{% block content %}
+<div class="simulator-page">
+    <!-- Header -->
+    <div class="simulator-header">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-1">
+                        <li class="breadcrumb-item"><a href="/">Dashboard</a></li>
+                        <li class="breadcrumb-item active">Shoulder Mechanics</li>
+                    </ol>
+                </nav>
+                <h2 class="mb-0">Shoulder Mechanics</h2>
+                <p class="text-muted mb-0 clinical-only">Deltoid & rotator cuff forces during arm elevation</p>
+            </div>
+            <button class="btn btn-outline-secondary" onclick="toggleFullscreen('visualization3D')">
+                <i class="bi bi-arrows-fullscreen"></i> Fullscreen
+            </button>
+        </div>
+    </div>
+
+    <!-- Quick Scenarios -->
+    <div class="quick-scenarios mb-4">
+        <div class="scenario-label">Quick Scenarios:</div>
+        <button class="scenario-btn active" onclick="applyShoulderPreset('normal')">
+            <i class="bi bi-check-circle"></i> Normal
+        </button>
+        <button class="scenario-btn" onclick="applyShoulderPreset('impingement')">
+            <i class="bi bi-exclamation-triangle"></i> Impingement Zone
+        </button>
+        <button class="scenario-btn" onclick="applyShoulderPreset('rcTear')">
+            <i class="bi bi-x-circle"></i> RC Tear
+        </button>
+        <button class="scenario-btn" onclick="applyShoulderPreset('lifting')">
+            <i class="bi bi-box-seam"></i> Lifting
+        </button>
+    </div>
+
+    <!-- Dual View Layout -->
+    <div class="dual-view">
+        <!-- Main Visualization -->
+        <div class="visualization-area">
+            <div class="visualization-container" id="visualization3D">
+                <div id="shoulderModel3D" style="width: 100%; height: 100%;"></div>
+
+                <!-- Impingement Zone Alert -->
+                <div class="position-absolute top-0 start-0 m-3" id="impingementBadge" style="display: none;">
+                    <span class="badge bg-warning text-dark fs-6">
+                        <i class="bi bi-exclamation-triangle me-1"></i>
+                        Impingement Zone (60-120°)
+                    </span>
+                </div>
+
+                <!-- Force Display Overlay -->
+                <div class="force-overlay">
+                    <div class="force-item">
+                        <span class="force-label">Deltoid</span>
+                        <span class="force-value" id="deltoidForceDisplay">0 N</span>
+                    </div>
+                    <div class="force-item">
+                        <span class="force-label">Rotator Cuff</span>
+                        <span class="force-value" id="rcForceDisplay">0 N</span>
+                    </div>
+                    <div class="force-item">
+                        <span class="force-label">Joint Force</span>
+                        <span class="force-value" id="jrfDisplay">0× BW</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visualization Legend -->
+            <div class="visualization-legend mt-2">
+                <span><i class="bi bi-circle-fill text-primary"></i> Deltoid</span>
+                <span><i class="bi bi-circle-fill text-success"></i> Rotator Cuff</span>
+                <span class="text-warning"><i class="bi bi-slash-circle"></i> Impingement Arc</span>
+            </div>
+        </div>
+
+        <!-- Control Panel -->
+        <div class="control-panel">
+            <h5 class="control-panel-title">Parameters</h5>
+
+            <div class="control-group">
+                <label class="control-label">
+                    <span>Weight</span>
+                    <span class="control-value" id="weightValue">80 kg</span>
+                </label>
+                <input type="range" class="form-range" id="bodyWeight"
+                       min="40" max="150" value="80" step="1"
+                       oninput="updateWeight()">
+            </div>
+
+            <div class="control-group">
+                <label class="control-label">
+                    <span>Arm Angle</span>
+                    <span class="control-value" id="angleValue">90°</span>
+                </label>
+                <input type="range" class="form-range" id="abductionAngle"
+                       min="0" max="180" value="90" step="5"
+                       oninput="updateAngle()">
+            </div>
+
+            <div class="control-group">
+                <label class="control-label">
+                    <span>Hand Load</span>
+                    <span class="control-value" id="loadValue">0 kg</span>
+                </label>
+                <input type="range" class="form-range" id="externalLoad"
+                       min="0" max="20" value="0" step="0.5"
+                       oninput="updateLoad()">
+            </div>
+
+            <hr class="clinical-only">
+
+            <div class="control-group clinical-only">
+                <label class="control-label">
+                    <span>Supraspinatus</span>
+                    <span class="control-value" id="supraValue">100%</span>
+                </label>
+                <input type="range" class="form-range" id="supraStrength"
+                       min="0" max="100" value="100" step="5"
+                       oninput="updateSupraspinatus()">
+                <small class="text-muted d-block mt-1">0% = complete tear</small>
+            </div>
+
+            <!-- Migration Risk Indicator -->
+            <div class="mt-4 clinical-only">
+                <label class="control-label mb-2">
+                    <span>Superior Migration Risk</span>
+                </label>
+                <div class="progress" style="height: 24px;">
+                    <div class="progress-bar bg-success" id="migrationBar" role="progressbar" style="width: 33%;">
+                        Low
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Patient Explanation Box -->
+    <div class="patient-explanation patient-only" id="patientExplanation">
+        <div class="explanation-icon">💬</div>
+        <div class="explanation-content">
+            <p id="explanationText">
+                "When you raise your arm, two muscle groups work together: the deltoid (the big muscle on top)
+                and the rotator cuff (four small muscles deep inside). Right now at 90°, these muscles are
+                working hard to hold your arm up against gravity."
+            </p>
+        </div>
+    </div>
+
+    <!-- Metrics Grid -->
+    <div class="metric-grid">
+        <div class="metric-card">
+            <div class="metric-value text-primary" id="deltoidForce">0</div>
+            <div class="metric-label">Deltoid Force (N)</div>
+            <div class="metric-detail patient-only">Main lifting muscle</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-value text-success" id="rcForce">0</div>
+            <div class="metric-label">Rotator Cuff (N)</div>
+            <div class="metric-detail patient-only">Stabilizing muscles</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-value" id="jrfMultiple">0</div>
+            <div class="metric-label">× Body Weight</div>
+            <div class="metric-detail patient-only">Total joint load</div>
+        </div>
+        <div class="metric-card clinical-only">
+            <div class="metric-value" id="forceCoupleRatio">1.0</div>
+            <div class="metric-label">Force Couple Ratio</div>
+            <div class="metric-detail">Deltoid:RC balance</div>
+        </div>
+    </div>
+
+    <!-- Insights Section -->
+    <div class="row mt-4">
+        <div class="col-md-6">
+            <div class="clinical-card">
+                <h5><i class="bi bi-lightbulb me-2"></i>Key Insights</h5>
+                <div id="keyInsights">
+                    <div class="insight-item">
+                        <i class="bi bi-arrow-right text-primary"></i>
+                        Deltoid provides main lifting power
+                    </div>
+                    <div class="insight-item">
+                        <i class="bi bi-arrow-right text-success"></i>
+                        Rotator cuff keeps the ball in the socket
+                    </div>
+                    <div class="insight-item">
+                        <i class="bi bi-arrow-right text-warning"></i>
+                        60-120° = highest impingement risk
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="clinical-card clinical-only">
+                <h5><i class="bi bi-clipboard2-pulse me-2"></i>Clinical Implications</h5>
+                <div id="clinicalImplications">
+                    <div class="insight-item">• RC tear increases deltoid demand</div>
+                    <div class="insight-item">• Weak RC → superior humeral migration</div>
+                    <div class="insight-item">• Avoid load in impingement zone</div>
+                </div>
+            </div>
+            <div class="clinical-card patient-only">
+                <h5><i class="bi bi-shield-check me-2"></i>What This Means For You</h5>
+                <div id="patientImplications">
+                    <div class="insight-item">• Avoid overhead lifting when painful</div>
+                    <div class="insight-item">• Keep arm close to body when lifting</div>
+                    <div class="insight-item">• Strengthening RC reduces pain</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Force Chart (Clinical Only) -->
+    <div class="row mt-4 clinical-only">
+        <div class="col-12">
+            <div class="clinical-card">
+                <h5><i class="bi bi-graph-up me-2"></i>Force vs Abduction Angle</h5>
+                <div class="chart-container" style="height: 250px;">
+                    <canvas id="abductionChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.force-overlay {
+    position: absolute;
+    bottom: 20px;
+    left: 20px;
+    display: flex;
+    gap: 20px;
+    background: rgba(0,0,0,0.7);
+    padding: 12px 20px;
+    border-radius: 8px;
+}
+
+.force-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.force-label {
+    font-size: 0.75rem;
+    color: #adb5bd;
+    text-transform: uppercase;
+}
+
+.force-value {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #fff;
+}
+
+.insight-item {
+    padding: 8px 0;
+    border-bottom: 1px solid #e9ecef;
+}
+
+.insight-item:last-child {
+    border-bottom: none;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/three-models.js') }}"></script>
+<script>
+    let abductionChart = null;
+    let shoulderModel = null;
+
+    // Shoulder presets
+    const shoulderPresets = {
+        normal: {
+            weight: 80,
+            angle: 45,
+            load: 0,
+            supra: 100,
+            label: 'Normal'
+        },
+        impingement: {
+            weight: 80,
+            angle: 90,
+            load: 0,
+            supra: 100,
+            label: 'Impingement Zone'
+        },
+        rcTear: {
+            weight: 80,
+            angle: 60,
+            load: 0,
+            supra: 30,
+            label: 'Rotator Cuff Tear'
+        },
+        lifting: {
+            weight: 80,
+            angle: 90,
+            load: 5,
+            supra: 100,
+            label: 'Lifting Load'
+        }
+    };
+
+    document.addEventListener('DOMContentLoaded', function() {
+        initChart();
+        init3DModel();
+        applyShoulderPreset('normal');
+    });
+
+    function init3DModel() {
+        try {
+            shoulderModel = new ShoulderModel3D('shoulderModel3D');
+            window.addEventListener('resize', () => shoulderModel && shoulderModel.resize());
+        } catch (e) {
+            console.log('3D model not available:', e);
+        }
+    }
+
+    function initChart() {
+        const ctx = document.getElementById('abductionChart');
+        if (!ctx) return;
+
+        abductionChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: 'Deltoid (N)',
+                        data: [],
+                        borderColor: '#0d6efd',
+                        backgroundColor: 'rgba(13, 110, 253, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    },
+                    {
+                        label: 'Rotator Cuff (N)',
+                        data: [],
+                        borderColor: '#198754',
+                        backgroundColor: 'rgba(25, 135, 84, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'top' },
+                    annotation: {
+                        annotations: {
+                            impingementZone: {
+                                type: 'box',
+                                xMin: '60°',
+                                xMax: '120°',
+                                backgroundColor: 'rgba(255, 193, 7, 0.15)',
+                                borderColor: 'rgba(255, 193, 7, 0.5)',
+                                borderWidth: 1
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: { display: true, text: 'Force (N)' }
+                    },
+                    x: {
+                        title: { display: true, text: 'Abduction Angle' }
+                    }
+                }
+            }
+        });
+    }
+
+    function applyShoulderPreset(presetName) {
+        const preset = shoulderPresets[presetName];
+        if (!preset) return;
+
+        // Update UI
+        document.getElementById('bodyWeight').value = preset.weight;
+        document.getElementById('abductionAngle').value = preset.angle;
+        document.getElementById('externalLoad').value = preset.load;
+        document.getElementById('supraStrength').value = preset.supra;
+
+        document.getElementById('weightValue').textContent = preset.weight + ' kg';
+        document.getElementById('angleValue').textContent = preset.angle + '°';
+        document.getElementById('loadValue').textContent = preset.load + ' kg';
+        document.getElementById('supraValue').textContent = preset.supra + '%';
+
+        // Update active button
+        document.querySelectorAll('.scenario-btn').forEach(btn => btn.classList.remove('active'));
+        event.target.closest('.scenario-btn').classList.add('active');
+
+        calculate();
+    }
+
+    function updateWeight() {
+        const val = document.getElementById('bodyWeight').value;
+        document.getElementById('weightValue').textContent = val + ' kg';
+        calculate();
+    }
+
+    function updateAngle() {
+        const val = document.getElementById('abductionAngle').value;
+        document.getElementById('angleValue').textContent = val + '°';
+        calculate();
+    }
+
+    function updateLoad() {
+        const val = document.getElementById('externalLoad').value;
+        document.getElementById('loadValue').textContent = val + ' kg';
+        calculate();
+    }
+
+    function updateSupraspinatus() {
+        const val = document.getElementById('supraStrength').value;
+        document.getElementById('supraValue').textContent = val + '%';
+        calculateRC();
+    }
+
+    async function calculate() {
+        const bodyWeight = parseFloat(document.getElementById('bodyWeight').value);
+        const angle = parseFloat(document.getElementById('abductionAngle').value);
+        const load = parseFloat(document.getElementById('externalLoad').value);
+
+        const result = await apiCall('/shoulder/abduction', {
+            body_weight_kg: bodyWeight,
+            abduction_angle_deg: angle,
+            external_load_kg: load
+        });
+
+        if (result.success) {
+            const data = result.data;
+
+            // Update metrics
+            document.getElementById('deltoidForce').textContent = Math.round(data.deltoid_force_n);
+            document.getElementById('rcForce').textContent = Math.round(data.rotator_cuff_force_n);
+            document.getElementById('jrfMultiple').textContent = data.jrf_body_weight_multiple.toFixed(1);
+
+            // Update overlay display
+            document.getElementById('deltoidForceDisplay').textContent = Math.round(data.deltoid_force_n) + ' N';
+            document.getElementById('rcForceDisplay').textContent = Math.round(data.rotator_cuff_force_n) + ' N';
+            document.getElementById('jrfDisplay').textContent = data.jrf_body_weight_multiple.toFixed(1) + '× BW';
+
+            // Update 3D model
+            if (shoulderModel) {
+                shoulderModel.setAbduction(angle);
+                shoulderModel.updateForces(data.deltoid_force_n, data.rotator_cuff_force_n);
+            }
+
+            // Impingement zone alert
+            const impBadge = document.getElementById('impingementBadge');
+            if (data.in_impingement_zone) {
+                impBadge.style.display = 'block';
+            } else {
+                impBadge.style.display = 'none';
+            }
+
+            // Update patient explanation
+            updatePatientExplanation(angle, data.deltoid_force_n, data.rotator_cuff_force_n, load, data.in_impingement_zone);
+
+            // Update insights based on current state
+            updateInsights(angle, load, data.in_impingement_zone);
+        }
+
+        // Update chart with full range data
+        const rangeResult = await apiCall('/shoulder/abduction-range', {
+            body_weight_kg: bodyWeight,
+            external_load_kg: load
+        });
+
+        if (rangeResult.success && abductionChart) {
+            abductionChart.data.labels = rangeResult.data.map(d => `${d.abduction_angle_deg}°`);
+            abductionChart.data.datasets[0].data = rangeResult.data.map(d => d.deltoid_force_n);
+            abductionChart.data.datasets[1].data = rangeResult.data.map(d => d.rotator_cuff_force_n);
+            abductionChart.update();
+        }
+
+        calculateRC();
+    }
+
+    async function calculateRC() {
+        const bodyWeight = parseFloat(document.getElementById('bodyWeight').value);
+        const supraStrength = parseFloat(document.getElementById('supraStrength').value);
+
+        const result = await apiCall('/shoulder/rotator-cuff', {
+            body_weight_kg: bodyWeight,
+            supraspinatus_strength_percent: supraStrength
+        });
+
+        if (result.success) {
+            const data = result.data;
+            document.getElementById('forceCoupleRatio').textContent = data.force_couple_ratio.toFixed(2);
+
+            const bar = document.getElementById('migrationBar');
+            const risk = data.superior_migration_risk;
+            bar.textContent = risk.charAt(0).toUpperCase() + risk.slice(1);
+            bar.className = `progress-bar ${risk === 'low' ? 'bg-success' : risk === 'moderate' ? 'bg-warning' : 'bg-danger'}`;
+            bar.style.width = `${risk === 'low' ? 33 : risk === 'moderate' ? 66 : 100}%`;
+
+            // Update clinical implications
+            if (data.clinical_implications) {
+                const implHtml = data.clinical_implications.map(i =>
+                    `<div class="insight-item">• ${i}</div>`
+                ).join('');
+                document.getElementById('clinicalImplications').innerHTML = implHtml;
+            }
+        }
+    }
+
+    function updatePatientExplanation(angle, deltoid, rc, load, inImpingement) {
+        let explanation = '';
+
+        if (angle < 30) {
+            explanation = `"With your arm at your side (${angle}°), your shoulder muscles are relaxed. ` +
+                `The rotator cuff only needs about ${Math.round(rc)}N of force to keep everything stable."`;
+        } else if (inImpingement) {
+            explanation = `"Right now at ${angle}°, your arm is in what we call the 'impingement zone' (60-120°). ` +
+                `This is where the tendon can get pinched between bones - like catching your finger in a closing door, ` +
+                `but inside your shoulder. The deltoid is working at ${Math.round(deltoid)}N to hold your arm up."`;
+        } else if (angle > 120) {
+            explanation = `"With your arm raised high (${angle}°), your deltoid muscle is doing most of the work ` +
+                `(${Math.round(deltoid)}N). The good news is you're past the 'pinch zone' where impingement happens."`;
+        } else {
+            explanation = `"At ${angle}° of arm elevation, your deltoid is generating ${Math.round(deltoid)}N of force ` +
+                `(about ${Math.round(deltoid/9.81)} kg equivalent). The rotator cuff adds another ${Math.round(rc)}N to keep the joint stable."`;
+        }
+
+        if (load > 0) {
+            explanation = explanation.slice(0, -1) + ` Holding ${load}kg in your hand significantly increases all these forces."`;
+        }
+
+        document.getElementById('explanationText').textContent = explanation;
+    }
+
+    function updateInsights(angle, load, inImpingement) {
+        const insights = [];
+
+        if (inImpingement) {
+            insights.push({
+                icon: 'exclamation-triangle',
+                color: 'warning',
+                text: 'Currently in impingement zone (60-120°)'
+            });
+        }
+
+        if (load > 2) {
+            insights.push({
+                icon: 'box-seam',
+                color: 'info',
+                text: `${load}kg load increases joint force significantly`
+            });
+        }
+
+        insights.push({
+            icon: 'arrow-right',
+            color: 'primary',
+            text: 'Deltoid provides main lifting power'
+        });
+
+        insights.push({
+            icon: 'arrow-right',
+            color: 'success',
+            text: 'Rotator cuff keeps ball centered in socket'
+        });
+
+        if (!inImpingement && angle < 60) {
+            insights.push({
+                icon: 'check-circle',
+                color: 'success',
+                text: 'Safe zone - below impingement arc'
+            });
+        }
+
+        const html = insights.map(i =>
+            `<div class="insight-item"><i class="bi bi-${i.icon} text-${i.color}"></i> ${i.text}</div>`
+        ).join('');
+
+        document.getElementById('keyInsights').innerHTML = html;
+    }
+</script>
+{% endblock %}
